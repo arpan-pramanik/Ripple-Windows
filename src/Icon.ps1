@@ -4,7 +4,7 @@ $images = foreach ($size in 16,24,32,48,64,128,256) {
     $d = $v.RenderOpen()
     $d.PushTransform([Windows.Media.ScaleTransform]::new($size/100,$size/100))
     $d.DrawRoundedRectangle([Windows.Media.SolidColorBrush]::new([Windows.Media.Color]::FromRgb(0,107,80)), $null, [Windows.Rect]::new(2,2,96,96),32,32)
-    $d.DrawGeometry([Windows.Media.SolidColorBrush]::new([Windows.Media.Color]::FromRgb(189,255,227)), $null, [Windows.Media.Geometry]::Parse('M17 44 L50 15 L83 44 L74 54 L50 33 L26 54 Z M17 71 L50 42 L83 71 L74 81 L50 60 L26 81 Z'))
+    $d.DrawGeometry([Windows.Media.SolidColorBrush]::new([Windows.Media.Color]::FromRgb(189,255,227)), $null, [Windows.Media.Geometry]::Parse('M50 17 A33 33 0 1 1 49.99 17 Z M50 24 A26 26 0 1 1 49.99 24 Z M50 30 A20 20 0 1 1 49.99 30 Z M50 37 A13 13 0 1 1 49.99 37 Z M50 43 A7 7 0 1 1 49.99 43 Z'))
     $d.Pop()
     $d.Close()
     $bitmap = [Windows.Media.Imaging.RenderTargetBitmap]::new($size,$size,96,96,[Windows.Media.PixelFormats]::Pbgra32)
@@ -15,7 +15,7 @@ $images = foreach ($size in 16,24,32,48,64,128,256) {
     $png.Save($stream)
     [pscustomobject]@{Size=$size;Data=$stream.ToArray()}
 }
-$w = [IO.BinaryWriter]::new([IO.File]::Create("$PSScriptRoot\Wisor.ico"))
+$w = [IO.BinaryWriter]::new([IO.File]::Create("$PSScriptRoot\RippleWindows.ico"))
 try {
     $w.Write([int16]0); $w.Write([int16]1); $w.Write([int16]$images.Count)
     $pos = 6 + 16*$images.Count

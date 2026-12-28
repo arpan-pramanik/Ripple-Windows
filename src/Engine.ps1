@@ -1,4 +1,4 @@
-# The build embeds the shared functions from wisor.sh above this entry point.
+# The build embeds the shared functions from ripple.sh above this entry point.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -56,7 +56,7 @@ function Initialize-RunLog($mode, $plan) {
         $accountLabel = if ($plan -and $plan.account) { ([string]$plan.account).Replace("`r",' ').Replace("`n",' ') } else { 'Offline mode' }
         $header = @(
             '============================================================',
-            'Wisor (Alpha) v0.0.4 - Run Log',
+            'Ripple Windows (Alpha) v0.0.4 - Run Log',
             "Started      : $($script:startedAt.ToString('yyyy-MM-dd HH:mm:ss zzz', [Globalization.CultureInfo]::InvariantCulture))",
             "Run ID       : $runId",
             "Mode         : $mode",
@@ -119,7 +119,7 @@ function Test-IsAdmin {
 }
 function New-VerifiedPoint {
     # Only a fixed command and locally generated ID cross the privilege boundary.
-    $description = "Wisor - before changes $runId"
+    $description = "Ripple Windows - before changes $runId"
     if (Test-IsAdmin) {
         Checkpoint-Computer -Description $description -RestorePointType MODIFY_SETTINGS -WarningAction SilentlyContinue -ErrorAction Stop
         $match = Get-ComputerRestorePoint -ErrorAction SilentlyContinue | Where-Object { $_.Description -eq $description }
@@ -156,7 +156,7 @@ function Confirm-Protection([switch]$AllowContinue) {
             return $true
         }
         Warn $reason
-        [Console]::WriteLine("BLOCKED|No new restore point was created ($reason). Check System Protection or restart Wisor as administrator.")
+        [Console]::WriteLine("BLOCKED|No new restore point was created ($reason). Check System Protection or restart Ripple Windows as administrator.")
         return $false
     }
 }
@@ -239,7 +239,7 @@ function Invoke-SystemStage {
     try {
         $child = Start-Process -FilePath $exe -WorkingDirectory "$win\System32" -Verb RunAs -WindowStyle Hidden -PassThru -ArgumentList "-NoLogo -NoProfile -NonInteractive -EncodedCommand $encoded"
     } catch {
-        Warn "Administrator approval was not granted for system cleanup and repairs ($($_.Exception.Message)). Account changes, app removals, and user cache cleanup still apply. You can restart Wisor as administrator to run these tasks."
+        Warn "Administrator approval was not granted for system cleanup and repairs ($($_.Exception.Message)). Account changes, app removals, and user cache cleanup still apply. You can restart Ripple Windows as administrator to run these tasks."
         return
     }
     $seen = 0
@@ -299,14 +299,14 @@ try {
     $Undo = $plan.mode -eq 'restore'
     if ($build -lt 10240 -or ![Environment]::Is64BitProcess -or
         !(Test-PlainDirectory $local) -or $local -ne ([Environment]::GetFolderPath('UserProfile') + '\AppData\Local')) {
-        throw 'Wisor needs 64-bit Windows 10 or 11 and a local, non-redirected AppData folder.'
+        throw 'Ripple Windows needs 64-bit Windows 10 or 11 and a local, non-redirected AppData folder.'
     }
     $logFile = Initialize-RunLog $plan.mode $plan
     if ($logFile) {
         [Console]::WriteLine("FILE|$logFile")
         Write-LogFile (Format-LogLine 'INFO' "Log started at $logFile")
     } elseif (!$Preview) {
-        throw 'Could not create a writable Wisor log directory.'
+        throw 'Could not create a writable Ripple Windows log directory.'
     }
     if ($plan.mode -eq 'checkpoint') {
         if (!(Confirm-Protection)) {

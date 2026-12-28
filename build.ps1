@@ -3,8 +3,8 @@ $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 [void][IO.Directory]::CreateDirectory("$PSScriptRoot\build")
 [void][IO.Directory]::CreateDirectory("$PSScriptRoot\dist")
-$source = [IO.File]::ReadAllText("$PSScriptRoot\wisor.sh")
-# These markers in wisor.sh tell the desktop build which bits to reuse.
+$source = [IO.File]::ReadAllText("$PSScriptRoot\ripple.sh")
+# These markers in ripple.sh tell the desktop build which bits to reuse.
 function Extract-Block($start,$stop) {
     $i = $source.IndexOf($start)
     $j = $source.IndexOf($stop,$i)
@@ -26,18 +26,18 @@ $flags = @('/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65
 $files = (Get-ChildItem 'src\*.cs').FullName
 if ($Test) {
     Copy-Item -Path 'src\Roboto*.ttf' -Destination build
-    & "$fw\csc.exe" @refs @flags /win32icon:src\Wisor.ico /define:TEST /out:build\Wisor.Test.exe @files tests\Gui.cs
+    & "$fw\csc.exe" @refs @flags /win32icon:src\RippleWindows.ico /define:TEST /out:build\RippleWindows.Test.exe @files tests\Gui.cs
     if ($LASTEXITCODE) { throw 'Test compilation failed' }
-    $testRun = Start-Process -FilePath "$PSScriptRoot\build\Wisor.Test.exe" -WorkingDirectory $PSScriptRoot -WindowStyle Hidden -PassThru -Wait
+    $testRun = Start-Process -FilePath "$PSScriptRoot\build\RippleWindows.Test.exe" -WorkingDirectory $PSScriptRoot -WindowStyle Hidden -PassThru -Wait
     Get-Content build\results.txt
     if ($testRun.ExitCode) { throw 'GUI tests failed' }
     return
 }
 [void][IO.Directory]::CreateDirectory("$PSScriptRoot\dist\Mint")
 Copy-Item -Path 'src\Roboto*' -Destination dist\Mint
-& "$fw\csc.exe" @refs @flags /win32icon:src\Wisor.ico /out:dist\Mint\Wisor.exe @files
+& "$fw\csc.exe" @refs @flags /win32icon:src\RippleWindows.ico /out:dist\Mint\RippleWindows.exe @files
 if ($LASTEXITCODE) { throw 'Compilation failed' }
-Compress-Archive -Path dist\Mint\Wisor.exe,dist\Mint\Roboto* -DestinationPath dist\Wisor-0.0.4-alpha-portable.zip -Force
+Compress-Archive -Path dist\Mint\RippleWindows.exe,dist\Mint\Roboto* -DestinationPath dist\RippleWindows-0.0.4-alpha-portable.zip -Force
 if ($NoMsi) { return }
 if (!(Test-Path build\wix\candle.exe)) {
     if (!(Test-Path build\wix.zip)) {
@@ -48,6 +48,6 @@ if (!(Test-Path build\wix\candle.exe)) {
 }
 & build\wix\candle.exe -nologo -arch x64 -out build\Setup.wixobj src\Setup.wxs
 if ($LASTEXITCODE) { throw 'Installer compile failed' }
-& build\wix\light.exe -nologo -ext WixUIExtension -spdb -out dist\Wisor-0.0.4-alpha.msi build\Setup.wixobj
+& build\wix\light.exe -nologo -ext WixUIExtension -spdb -out dist\RippleWindows-0.0.4-alpha.msi build\Setup.wixobj
 if ($LASTEXITCODE) { throw 'Installer link failed' }
 

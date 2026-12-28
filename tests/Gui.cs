@@ -8,7 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Automation;
 using System.Collections.Generic;
 using System.Text;
-partial class Wisor {
+partial class RippleWindows {
     static void Check(bool good,string test){
         if(!good)throw new Exception("FAIL "+test);
         File.AppendAllText(@"build\results.txt","PASS "+test+Environment.NewLine);
@@ -33,7 +33,9 @@ partial class Wisor {
     }
     static int Tests(){
         File.WriteAllText(@"build\results.txt","");
-        var w=new Wisor();
+        Check(NewerRelease("v0.0.4\nv0.0.6-alpha\nv0.0.5")=="v0.0.6-alpha","highest newer release");
+        Check(NewerRelease("v0.0.4\nv0.0.3\nv9.0.0/evil")==null,"ignore old and malformed tags");
+        var w=new RippleWindows();
         w.motion=false;
         string verifier=GoogleAuthService.CreateVerifier();
         string challenge=GoogleAuthService.CreateChallenge(verifier);

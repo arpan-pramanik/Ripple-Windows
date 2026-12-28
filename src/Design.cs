@@ -9,7 +9,7 @@ using System.Windows.Shapes;
 using System.Windows.Input;
 using System.Windows.Threading;
 
-partial class Wisor {
+partial class RippleWindows {
     bool motion=SystemParameters.ClientAreaAnimation;
     string bg {get{return dark?"#0F1714":"#EFF7F3";}}
     string surface {get{return dark?"#1B2622":"#FAFFFC";}}
@@ -138,18 +138,13 @@ partial class Wisor {
     Viewbox Mark(bool large){
         var c=new Canvas{Width=large?300:100,Height=large?185:100};
         if(large){
-            Put(c,Shape("M8 131 Q21 80 86 103 Q96 155 8 131 Z","#72CDB1"));
-            Put(c,Shape("M50 168 Q61 111 105 114 Q114 160 50 168 Z","#397B70"));
-            Put(c,Shape("M65 70 C30 69 26 42 44 31 C68 17 82 47 65 70 Z","#F59F83"));
-            Put(c,Shape("M226 165 Q201 122 242 113 Q298 101 276 159 Q258 142 226 165","#41AB86"));
-            Put(c,Shape("M246 11 Q249 39 275 42 Q250 45 246 72 Q242 45 218 42 Q243 39 246 11","#FCB93F"));
-            Put(c,Shape("M96 8 Q97 22 110 24 Q97 26 96 40 Q94 26 82 24 Q94 22 96 8","#128465"));
-            Put(c,new Ellipse{Width=13,Height=13,Fill=B("#D27766")},267,84);
-            Put(c,new Ellipse{Width=10,Height=10,Fill=B("#FFFFFF")},30,84);
+            // Soft ripples behind the app icon.
+            foreach(int width in new[]{286,228})
+                Put(c,new Ellipse{Width=width,Height=width/2,Stroke=B(primary),StrokeThickness=3,Opacity=0.22},150-width/2,94-width/4);
         }
         var core=new Canvas{Width=100,Height=100};
         Put(core,Bloom(50,50,46,"#006B50"));
-        Put(core,Shape("M19 44 L50 17 L81 44 L73 53 L50 33 L27 53 Z M19 69 L50 42 L81 69 L73 78 L50 58 L27 78 Z","#BDFFE3"));
+        Put(core,Shape("M50 17 A33 33 0 1 1 49.99 17 Z M50 24 A26 26 0 1 1 49.99 24 Z M50 30 A20 20 0 1 1 49.99 30 Z M50 37 A13 13 0 1 1 49.99 37 Z M50 43 A7 7 0 1 1 49.99 43 Z","#BDFFE3"));
         var spin=new RotateTransform(0,50,50);
         core.RenderTransform=spin;
         if(large){

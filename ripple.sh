@@ -44,8 +44,8 @@ for arg in "$@"; do
     -h|--help)
       banner
       cat <<'HELP'
-bash wisor.sh [--preview] [--keep-apps] [--keep-prefetch] [--plain]
-bash wisor.sh --undo-settings [--preview]
+bash ripple.sh [--preview] [--keep-apps] [--keep-prefetch] [--plain]
+bash ripple.sh --undo-settings [--preview]
 
 Enter a number to switch a visual feature between KEEP and OFF.
 Press Enter on a blank line to continue. KEEP leaves the setting as is.
@@ -104,7 +104,7 @@ $script:planned = [Collections.Generic.List[string]]::new()
 $script:cacheFiles = $script:cacheBytes = 0L
 $script:off = @{}
 $script:step = 0
-$script:title = 'Starting Wisor'
+$script:title = 'Starting Ripple Windows'
 $script:detail = 'Checking Windows'
 $script:percent = $null
 $script:screen = @()
@@ -140,7 +140,7 @@ function Show-Panel([string]$prompt='', [switch]$Force) {
     $rule = [string][char]0x2500
     $mode = if ($Preview) { 'PREVIEW' } elseif ($Undo) { 'RESTORE' } else { 'LIVE' }
     $elapsed = $script:clock.Elapsed.ToString('hh\:mm\:ss')
-    $brand = "$yellow$([char]0xFE3D)$reset $strong" + 'WISOR' + "$reset  $dim" + 'by Arpan' + "$reset"
+    $brand = "$yellow$([char]0x25CE)$reset $strong" + 'RIPPLE WINDOWS' + "$reset  $dim" + 'by Arpan' + "$reset"
     $right = "arpanpramanik.in  /  $mode"
     $tabs = @('Appearance','Settings','Apps','Cache','Repair')
     if ($Undo) { $tabs = @('Restore') }
@@ -547,7 +547,7 @@ function Select-Appearance {
 }
 function Update-Preferences {
     $hive = [Microsoft.Win32.Registry]::CurrentUser
-    # Keep the original backup location so Wisor can undo earlier runs.
+    # Keep the original backup location so Ripple Windows can undo earlier runs.
     $backupPath = 'Software\WindowsTune\SavedPreferencesV1'
     $cv = 'Software\Microsoft\Windows\CurrentVersion'
     $policies = 'Software\Policies\Microsoft\Windows'
@@ -729,7 +729,7 @@ function Finish-Panel {
         $script:screen += 'No changes made. Preview choices are not saved.'
     } else {
         $script:screen += "$script:changes preferences changed    $script:removed apps removed"
-        $script:screen += 'Restart when convenient. Wisor will not restart Windows.'
+        $script:screen += 'Restart when convenient. Ripple Windows will not restart Windows.'
         $script:screen += 'Full log saved in %LOCALAPPDATA%\Wisor'
     }
     if (!$Undo) {
@@ -748,7 +748,7 @@ function Finish-Panel {
         elseif ($key -eq 'n') { $last = [Math]::Min($total,$last+$script:height) }
     } while ($key -in @('p','n'))
     Write-Host "$esc[2K$([char]13)  $accent" -NoNewline
-    Write-Host "WISOR   $script:title$reset"
+    Write-Host "RIPPLE WINDOWS   $script:title$reset"
     if ($script:log) { Write-Host "  Log   $script:log" }
 }
 
@@ -805,7 +805,7 @@ try {
     else {
         Report "$script:changes preferences changed   /   $script:removed apps removed   /   $script:issues warnings" $accent
         Report "Log   $script:log" $dim
-        Report 'Restart when convenient. Wisor will not restart Windows.'
+        Report 'Restart when convenient. Ripple Windows will not restart Windows.'
     }
     if ($script:issues) {
         if (!$Dashboard) { Report 'Review the warnings above.' $yellow }
