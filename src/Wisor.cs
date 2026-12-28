@@ -291,6 +291,7 @@ partial class Wisor : Window {
         }
     }
     bool gotDone;
+    // The first word tells us where each engine update goes.
     void Receive(string raw){
         string[] a=raw.Split('|');
         string msg=raw.Substring(raw.IndexOf('|')+1);

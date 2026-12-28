@@ -4,6 +4,7 @@ Set-Location $PSScriptRoot
 [void][IO.Directory]::CreateDirectory("$PSScriptRoot\build")
 [void][IO.Directory]::CreateDirectory("$PSScriptRoot\dist")
 $source = [IO.File]::ReadAllText("$PSScriptRoot\wisor.sh")
+# These markers in wisor.sh tell the desktop build which bits to reuse.
 function Extract-Block($start,$stop) {
     $i = $source.IndexOf($start)
     $j = $source.IndexOf($stop,$i)
