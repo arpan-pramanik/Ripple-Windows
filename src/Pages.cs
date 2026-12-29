@@ -9,7 +9,7 @@ using System.Windows.Automation;
 using System.Windows.Media.Animation;
 using System.Windows.Input;
 
-partial class Wisor {
+partial class RippleWindows {
     readonly string[] features={"Transparency","News and weather","Built-in Copilot","Search artwork","Web suggestions","Windows tips","Game Bar tips","Feedback requests"};
     readonly string[] explanations={
         "Make see-through menus and the taskbar solid.",
@@ -27,7 +27,7 @@ partial class Wisor {
         var root=new DockPanel{Background=B(bg)};
         var left=new DockPanel{Width=204,Margin=new Thickness(14,22,6,18)};
         var brand=Stack(true);brand.Children.Add(Mark(false));
-        var word=Stack(); word.Children.Add(Text("Wisor",25,ink,true)); word.Children.Add(Text("by Arpan",12,sub));
+        var word=Stack(); word.Children.Add(Text("Ripple Windows",17,ink,true)); word.Children.Add(Text("by Arpan",12,sub));
         brand.Children.Add(Gap(word,0,0,10));DockTop(left,Gap(brand,3,24,13));
         var foot=Stack();
         foot.Children.Add(Gap(AccountCard(),0,12,8,8));
@@ -76,10 +76,10 @@ partial class Wisor {
                 Toggle(content,"Windows temporary files","Clear stale temporary files and unpinned Windows download cache. Requires administrator approval.",system,v=>system=v);
                 Toggle(content,"Prefetch traces","Windows uses these to open apps faster. Clearing them can slow the next few launches, especially on a hard drive.",prefetch,v=>prefetch=v);
                 Label(content,"File safety");
-                Note(content,"Only temporary files at least seven days old are eligible in Temp. Close apps and save your work first. Wisor skips Downloads, Documents and the Recycle Bin.");
+                Note(content,"Only temporary files at least seven days old are eligible in Temp. Close apps and save your work first. Ripple Windows skips Downloads, Documents and the Recycle Bin.");
                 break;
             case "Windows":
-                Note(content,"Choose what Wisor can change on this Windows account.");
+                Note(content,"Choose what Ripple Windows can change on this Windows account.");
                 Toggle(content,"Reduce background activity","Limit selected background apps, game recording, personalized suggestions and automatic installation of suggested apps.",tune,v=>tune=v);
                 Toggle(content,"Repair Windows","Run DISM, then System File Checker. This needs administrator approval and can take a long time. Stay plugged in and online.",repair,v=>repair=v);
                 content.Children.Add(Row("Need to undo a change?","Restore preferences or open Windows recovery tools.",Btn("Restore",()=>Draw("Restore"),"",false,true)));
@@ -160,22 +160,22 @@ partial class Wisor {
         if(repair)p.Children.Add(Row("Repair Windows","DISM followed by SFC. Keep your computer plugged in.",null,"\uE90F",3));
         Label(p,"Before you apply");
         if(!IsAdmin && (protect||system||prefetch||repair))
-            p.Children.Add(Row("Administrator access","Restart as admin so Windows allows restore points, system cleanup, and repairs in one step. Otherwise Wisor skips blocked admin tasks and continues with the rest.",Btn("Restart as admin",()=>RestartAsAdmin(),"\uE7EF",false,true)));
-        Toggle(p,"Create a Windows restore point","If approval is declined or Windows cannot create one, Wisor logs a warning and continues with your other changes.",protect,v=>protect=v);
+            p.Children.Add(Row("Administrator access","Restart as admin so Windows allows restore points, system cleanup, and repairs in one step. Otherwise Ripple Windows skips blocked admin tasks and continues with the rest.",Btn("Restart as admin",()=>RestartAsAdmin(),"\uE7EF",false,true)));
+        Toggle(p,"Create a Windows restore point","If approval is declined or Windows cannot create one, Ripple Windows logs a warning and continues with your other changes.",protect,v=>protect=v);
         if(system||prefetch||repair)p.Children.Add(Gap(Text(IsAdmin?"Running as administrator. All selected system tasks can run directly.":"Without admin approval, account changes, app removals, and user caches still run.",14,sub),13,5,6));
         var bar=Stack(true);bar.HorizontalAlignment=HorizontalAlignment.Right;
         bar.Children.Add(Btn("Back",()=>Draw("Overview")));
         bar.Children.Add(Btn("Apply changes",()=>{
             if(protect)Run("apply");
-            else Confirm("Continue without a new restore point?","Wisor will still save your preference settings. Removed app data and cleared caches cannot be recovered by Wisor.","Continue",()=>Run("apply"));
+            else Confirm("Continue without a new restore point?","Ripple Windows will still save your preference settings. Removed app data and cleared caches cannot be recovered by Ripple Windows.","Continue",()=>Run("apply"));
         },"\uE73E",true));
         p.Children.Add(Gap(bar,20));
     }
     void RestorePage(StackPanel p){
         Note(p,"Start with preferences if a Windows setting changed. For a wider problem, use a restore point from before the change.");
-        var undo=Btn("Undo settings",()=>Confirm("Undo Wisor settings?","Restore saved preferences for this account across Wisor runs. Settings changed since then are left alone. This does not reinstall apps or recover files.","Restore",()=>Run("restore")),"",true);
+        var undo=Btn("Undo settings",()=>Confirm("Undo Ripple Windows settings?","Restore saved preferences for this account across Ripple Windows runs. Settings changed since then are left alone. This does not reinstall apps or recover files.","Restore",()=>Run("restore")),"",true);
         undo.IsEnabled=!busy;
-        p.Children.Add(Row("Wisor preferences","Restore your saved appearance and background settings.",undo,"\uE7A7",0));
+        p.Children.Add(Row("Ripple Windows preferences","Restore your saved appearance and background settings.",undo,"\uE7A7",0));
         Label(p,"Windows recovery");
         var create=Btn("Create point",()=>Run("checkpoint"),"",false,true);
         create.IsEnabled=!busy;
@@ -187,7 +187,7 @@ partial class Wisor {
         var names=RemovedApps();
         foreach(string name in names){
             string query=Uri.EscapeDataString(name);
-            p.Children.Add(Row(name,"Previously removed by Wisor",Btn("Find in Store",()=>Open("ms-windows-store://search/?query="+query),"",false,true)));
+            p.Children.Add(Row(name,"Previously removed by Ripple Windows",Btn("Find in Store",()=>Open("ms-windows-store://search/?query="+query),"",false,true)));
         }
         if(names.Count==0)p.Children.Add(Btn("Open Microsoft Store",()=>Open("ms-windows-store://home"),"\uE719",false,true));
     }
@@ -233,9 +233,9 @@ partial class Wisor {
         card.VerticalAlignment=VerticalAlignment.Center;
         var art=Mark(true);art.MaxHeight=135;art.HorizontalAlignment=HorizontalAlignment.Center;
         card.Children.Add(Gap(art,0,14));
-        var title=Text("Wisor",32,ink,true);title.TextAlignment=TextAlignment.Center;title.HorizontalAlignment=HorizontalAlignment.Center;
+        var title=Text("Ripple Windows",32,ink,true);title.TextAlignment=TextAlignment.Center;title.HorizontalAlignment=HorizontalAlignment.Center;
         card.Children.Add(title);
-        var tagline=Text("Windows speedup tool",15,sub);tagline.TextAlignment=TextAlignment.Center;tagline.HorizontalAlignment=HorizontalAlignment.Center;
+        var tagline=Text("Windows debloater toolkit",15,sub);tagline.TextAlignment=TextAlignment.Center;tagline.HorizontalAlignment=HorizontalAlignment.Center;
         card.Children.Add(Gap(tagline,4,26));
         if(authBusy){
             var line=new Grid{Height=6,Width=260,ClipToBounds=true,Background=B(tone),HorizontalAlignment=HorizontalAlignment.Center};
@@ -319,7 +319,7 @@ partial class Wisor {
             string badgeBg=dark?"#5A2D26":"#FFC7BF";
             string accent=dark?"#FFB59F":"#963622";
             string heading=blocked?"Failed — Restore point unavailable":"Failed";
-            string detail=error!=""?error:"Wisor could not finish. Check the activity log below for details.";
+            string detail=error!=""?error:"Ripple Windows could not finish. Check the activity log below for details.";
             var row=new DockPanel();
             var badge=Box(badgeBg,19,Glyph("\uEA39",20,accent));badge.Width=badge.Height=44;
             row.Children.Add(Gap(badge,0,0,0,16));
@@ -344,7 +344,7 @@ partial class Wisor {
             stageLabel=null;
             p.Children.Add(Gap(Box(bannerBg,20,row,18,16),0,14));
         } else if(complete || scanned || checkpoint){
-            string detail=complete?(restore?stage+".":"All selected changes finished. Restart when convenient. Wisor will not restart Windows."):(stage!=""?stage+".":"Ready.");
+            string detail=complete?(restore?stage+".":"All selected changes finished. Restart when convenient. Ripple Windows will not restart Windows."):(stage!=""?stage+".":"Ready.");
             var row=new DockPanel();
             var badge=Box(dark?"#1D5C49":"#A6ECD2",19,Glyph("\uE73E",20,primary));badge.Width=badge.Height=44;
             row.Children.Add(Gap(badge,0,0,0,16));
@@ -376,7 +376,7 @@ partial class Wisor {
         if(actions.Children.Count>0) p.Children.Add(Gap(actions,6));
     }
     void Confirm(string heading,string detail,string yes,Action apply){
-        var dialog=new Window{Owner=this,Title="Wisor",Width=450,SizeToContent=SizeToContent.Height,ShowInTaskbar=false,
+        var dialog=new Window{Owner=this,Title="Ripple Windows",Width=450,SizeToContent=SizeToContent.Height,ShowInTaskbar=false,
             FontFamily=FontFamily,WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.NoResize,Background=B(surface)};
         var s=Stack();s.Margin=new Thickness(26);s.Children.Add(Text(heading,24));s.Children.Add(Gap(Text(detail,15,sub),13,25));
         var bar=Stack(true);bar.HorizontalAlignment=HorizontalAlignment.Right;

@@ -52,7 +52,7 @@ foreach ($option in 0..7) {
     }
     if (!(Confirm-Protection)) { throw 'Verified restore point not accepted' }
     $null=[scriptblock]::Create($mock.Payload)
-    if (!$mock.Payload.Contains("Wisor - before changes $runId") -or !$mock.Payload.Contains('Get-ComputerRestorePoint') -or
+    if (!$mock.Payload.Contains("Ripple Windows - before changes $runId") -or !$mock.Payload.Contains('Get-ComputerRestorePoint') -or
         !$mock.Payload.Contains('Checkpoint-Computer')) { throw 'Missing checkpoint verification' }
     $mock.ExitCode=2
     if (Confirm-Protection) { throw 'Unverified checkpoint accepted' }

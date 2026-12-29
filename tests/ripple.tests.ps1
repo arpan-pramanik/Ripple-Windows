@@ -1,6 +1,6 @@
 # Windows PowerShell 5.1. Never run the main entry point or elevate.
 $ErrorActionPreference = 'Stop'
-$source = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\wisor.sh'))
+$source = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\ripple.sh'))
 $start = $source.IndexOf('param([switch]$Preview')
 $end = $source.IndexOf('# Main')
 if ($start -lt 0 -or $end -le $start) { throw 'Cannot locate functions' }

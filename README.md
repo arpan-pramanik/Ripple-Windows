@@ -1,8 +1,10 @@
-# Wisor
+# Ripple Windows
 
 A Windows debloater toolkit by [Arpan](https://arpanpramanik.in)
 
 ## Getting started
+
+Pick the MSI or extract the portable ZIP from [Releases](https://github.com/arpan-pramanik/Ripple-Windows/releases).
 
 Start with a scan. Check the selected apps, choose what to clean and open **Review changes** before applying anything.
 

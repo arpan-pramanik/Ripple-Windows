@@ -19,13 +19,13 @@ using System.Windows.Threading;
 using System.Windows.Interop;
 using Microsoft.Win32;
 
-[assembly:AssemblyTitle("Wisor (Alpha)")]
+[assembly:AssemblyTitle("Ripple Windows (Alpha)")]
 [assembly:AssemblyCompany("Arpan")]
 [assembly:AssemblyVersion("0.0.4.0")]
 [assembly:AssemblyFileVersion("0.0.4.0")]
 [assembly:AssemblyInformationalVersion("0.0.4-alpha")]
 
-partial class Wisor : Window {
+partial class RippleWindows : Window {
     class AppItem {
         public string id,name,state;
         public bool chosen;
@@ -77,11 +77,12 @@ partial class Wisor : Window {
                 appMutex = null;
                 if (i + 1 < attempts) Thread.Sleep(250);
             }
-            if (!first) { MessageBox.Show("Wisor is already open.","Wisor"); return 0; }
+            if (!first) { MessageBox.Show("Ripple Windows is already open.","Ripple Windows"); return 0; }
             try {
-                var w=new Wisor();
+                var w=new RippleWindows();
                 w.account = GoogleAuthService.LoadAccount();
                 w.Loaded += delegate {
+                    w.StartReleaseChecks();
                     if (w.account.IsSignedIn) {
                         w.Draw("Overview");
                         w.Run("scan");
@@ -102,7 +103,7 @@ partial class Wisor : Window {
 #if TEST
             File.WriteAllText(@"build\results.txt", ex.ToString());
 #else
-            MessageBox.Show(ex.Message,"Wisor could not start",MessageBoxButton.OK,MessageBoxImage.Error);
+            MessageBox.Show(ex.Message,"Ripple Windows could not start",MessageBoxButton.OK,MessageBoxImage.Error);
 #endif
             return 1;
         }
@@ -123,11 +124,11 @@ partial class Wisor : Window {
             Dispatcher.BeginInvoke(new Action(()=>FollowTheme(WindowsDark())));
         return IntPtr.Zero;
     }
-    Wisor(){
+    RippleWindows(){
         dark=WindowsDark();
         SourceInitialized+=delegate { ((HwndSource)PresentationSource.FromVisual(this)).AddHook(ThemeNotice); };
         Activated+=delegate { FollowTheme(WindowsDark()); };
-        Title="Wisor (Alpha)   •   v0.0.4";
+        Title="Ripple Windows (Alpha)   •   v0.0.4";
         Width=Math.Min(1100,SystemParameters.WorkArea.Width);
         Height=Math.Min(796,SystemParameters.WorkArea.Height);
         MinWidth=Math.Min(816,Width); MinHeight=Math.Min(544,Height);
@@ -137,7 +138,7 @@ partial class Wisor : Window {
         UseLayoutRounding=true;
         Background=B(bg);
         Closing += delegate(object s, System.ComponentModel.CancelEventArgs e){
-            if(changing) { e.Cancel=true; MessageBox.Show(this,"Wait for Windows to finish. You can minimize Wisor while it works.","Wisor"); return; }
+            if(changing) { e.Cancel=true; MessageBox.Show(this,"Wait for Windows to finish. You can minimize Ripple Windows while it works.","Ripple Windows"); return; }
             if(authBusy) authService.Cancel();
         };
     }
@@ -375,11 +376,11 @@ partial class Wisor : Window {
         } catch (Exception ex) {
             bool got;
             if (appMutex == null) appMutex = new Mutex(true, @"Local\WisorDesktop-003", out got);
-            MessageBox.Show(this, "Could not restart as administrator: " + ex.Message, "Wisor");
+            MessageBox.Show(this, "Could not restart as administrator: " + ex.Message, "Ripple Windows");
         }
     }
     void Open(string target) {
         try { Process.Start(new ProcessStartInfo(target){UseShellExecute=true}); }
-        catch(Exception ex) {MessageBox.Show(this,ex.Message,"Wisor");}
+        catch(Exception ex) {MessageBox.Show(this,ex.Message,"Ripple Windows");}
     }
 }

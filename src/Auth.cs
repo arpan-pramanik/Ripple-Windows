@@ -226,16 +226,16 @@ class GoogleAuthService {
             string oauthError = ctx.Request.QueryString["error"];
 
             if (!String.IsNullOrEmpty(oauthError)) {
-                SendBrowserPage(ctx.Response, false, "Sign-in was not completed", "You can close this tab and return to Wisor.");
+                SendBrowserPage(ctx.Response, false, "Sign-in was not completed", "You can close this tab and return to Ripple Windows.");
                 throw new InvalidOperationException(oauthError == "access_denied"
                     ? "Google sign-in was cancelled in the browser."
                     : "Google returned an error: " + oauthError);
             }
             if (String.IsNullOrEmpty(code) || !ConstantEquals(returnedState, expectedState)) {
-                SendBrowserPage(ctx.Response, false, "Sign-in verification failed", "Please close this tab and try again from Wisor.");
+                SendBrowserPage(ctx.Response, false, "Sign-in verification failed", "Please close this tab and try again from Ripple Windows.");
                 throw new InvalidOperationException("Google sign-in response could not be verified.");
             }
-            SendBrowserPage(ctx.Response, true, "You're signed in to Wisor", "You can close this tab and return to the app.");
+            SendBrowserPage(ctx.Response, true, "You're signed in to Ripple Windows", "You can close this tab and return to the app.");
 
             if (status != null) status("Finishing sign-in…");
             var tokens = ExchangeCode(cfg, code, redirectUri, verifier);
@@ -334,7 +334,7 @@ class GoogleAuthService {
         string symbol = ok ? "&#10003;" : "!";
         string safeTitle = WebUtility.HtmlEncode(title);
         string safeDetail = WebUtility.HtmlEncode(detail);
-        string html = "<!doctype html><html><head><meta charset='utf-8'><title>Wisor</title>"
+        string html = "<!doctype html><html><head><meta charset='utf-8'><title>Ripple Windows</title>"
             + "<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;"
             + "font-family:'Segoe UI',system-ui,sans-serif;background:#EFF7F3;color:#13241E}"
             + ".card{background:#FAFFFC;border-radius:28px;padding:36px 40px;max-width:420px;text-align:center;"
