@@ -13,9 +13,6 @@ class AccountState {
     public string mode = ""; // "google", "offline", or "" (first launch)
     public string name = "";
     public string email = "";
-    public string picture = "";
-    public string signedInAt = "";
-    public string encryptedRefreshToken = "";
     public bool HasDecided { get { return mode == "google" || mode == "offline"; } }
     public bool IsSignedIn { get { return mode == "google" && !String.IsNullOrWhiteSpace(email); } }
     public string DisplayName {
@@ -42,12 +39,12 @@ class GoogleOAuthConfig {
     public static GoogleOAuthConfig Load() {
         var cfg = new GoogleOAuthConfig();
         string[] candidates = new string[] {
-            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "oauth.json"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Wisor", "oauth.json")
         };
         foreach (string path in candidates) {
             try {
-                if (!File.Exists(path)) continue;
+                if (!File.Exists(path) || new FileInfo(path).Length > 65536) continue;
+                if ((File.GetAttributes(Path.GetDirectoryName(path)) & FileAttributes.ReparsePoint) != 0) continue;
                 var attr = File.GetAttributes(path);
                 if ((attr & FileAttributes.ReparsePoint) != 0) continue;
                 string json = File.ReadAllText(path, Encoding.UTF8);
@@ -92,8 +89,7 @@ class GoogleAuthService {
             var info = new FileInfo(path);
             if (info.Length > 65536) return new AccountState();
             string raw = File.ReadAllText(path, Encoding.UTF8);
-            var state = new JavaScriptSerializer().Deserialize<AccountState>(raw);
-            return state ?? new AccountState();
+            return DecodeAccount(raw);
         } catch (Exception) {
             return new AccountState();
         }
@@ -105,11 +101,16 @@ class GoogleAuthService {
         Directory.CreateDirectory(dir);
         var attr = File.GetAttributes(dir);
         if ((attr & FileAttributes.ReparsePoint) != 0) throw new IOException("Unsafe account folder.");
-        string json = new JavaScriptSerializer().Serialize(state);
-        string tmp = path + ".tmp";
-        File.WriteAllText(tmp, json, Encoding.UTF8);
-        if (File.Exists(path)) File.Replace(tmp, path, null);
-        else File.Move(tmp, path);
+        string json = EncodeAccount(state);
+        if (File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("Unsafe account file.");
+        string tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try {
+            using (var stream = new FileStream(tmp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            using (var writer = new StreamWriter(stream,Encoding.UTF8)) writer.Write(json);
+            if (File.Exists(path)) File.Replace(tmp, path, null);
+            else File.Move(tmp, path);
+        } finally { if (File.Exists(tmp)) File.Delete(tmp); }
     }
 
     public static void ClearAccount() {
@@ -119,11 +120,22 @@ class GoogleAuthService {
         } catch (Exception) { }
     }
 
-    static string ProtectToken(string token) {
-        if (String.IsNullOrEmpty(token)) return "";
-        byte[] raw = Encoding.UTF8.GetBytes(token);
-        byte[] enc = ProtectedData.Protect(raw, Entropy, DataProtectionScope.CurrentUser);
-        return Convert.ToBase64String(enc);
+    internal static string EncodeAccount(AccountState state) {
+        var serializer = new JavaScriptSerializer();
+        byte[] data = Encoding.UTF8.GetBytes(serializer.Serialize(new {state.mode,state.name,state.email}));
+        byte[] encrypted = ProtectedData.Protect(data, Entropy, DataProtectionScope.CurrentUser);
+        return serializer.Serialize(new {profile=Convert.ToBase64String(encrypted)});
+    }
+
+    internal static AccountState DecodeAccount(string raw) {
+        var serializer = new JavaScriptSerializer();
+        var fields = serializer.Deserialize<Dictionary<string,object>>(raw);
+        // Earlier versions saved plain profile fields. Ignore any old token.
+        if (fields != null && fields.ContainsKey("profile")) {
+            byte[] data = Convert.FromBase64String((string)fields["profile"]);
+            raw = Encoding.UTF8.GetString(ProtectedData.Unprotect(data,Entropy,DataProtectionScope.CurrentUser));
+        }
+        return serializer.Deserialize<AccountState>(raw) ?? new AccountState();
     }
 
     public static string Base64Url(byte[] bytes) {
@@ -157,7 +169,6 @@ class GoogleAuthService {
             + "&code_challenge=" + Uri.EscapeDataString(codeChallenge)
             + "&code_challenge_method=S256"
             + "&state=" + Uri.EscapeDataString(state)
-            + "&access_type=offline"
             + "&prompt=select_account";
     }
 
@@ -198,6 +209,8 @@ class GoogleAuthService {
         cancelled = false;
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
         var cfg = GoogleOAuthConfig.Load();
+        if (String.IsNullOrWhiteSpace(cfg.clientId) || String.IsNullOrWhiteSpace(cfg.clientSecret))
+            throw new InvalidOperationException("Google sign-in isn't configured on this PC. Continue offline or set up your local Google client.");
         string redirectUri;
         HttpListener listener = StartLoopback(out redirectUri);
         lock (sync) { activeListener = listener; }
@@ -240,7 +253,6 @@ class GoogleAuthService {
             if (status != null) status("Finishing sign-in…");
             var tokens = ExchangeCode(cfg, code, redirectUri, verifier);
             string accessToken = GetField(tokens, "access_token");
-            string refreshToken = GetField(tokens, "refresh_token");
             if (String.IsNullOrEmpty(accessToken)) throw new InvalidOperationException("Google did not return an access token.");
 
             var profile = FetchUserInfo(accessToken);
@@ -250,10 +262,7 @@ class GoogleAuthService {
             var account = new AccountState {
                 mode = "google",
                 email = email,
-                name = GetField(profile, "name"),
-                picture = GetField(profile, "picture"),
-                signedInAt = DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz", System.Globalization.CultureInfo.InvariantCulture),
-                encryptedRefreshToken = ProtectToken(refreshToken)
+                name = GetField(profile, "name")
             };
             SaveAccount(account);
             return account;

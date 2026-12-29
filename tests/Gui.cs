@@ -112,6 +112,11 @@ partial class RippleWindows {
               Buttons((UIElement)w.Content).Any(x=>AutomationProperties.GetName(x)=="Open log folder"),
               "activity page exposes log file and folder");
         w.account=new AccountState{mode="google",name="Arpan",email="arpan@example.com"};
+        string stored=GoogleAuthService.EncodeAccount(w.account);
+        Check(!stored.Contains(w.account.email) && GoogleAuthService.DecodeAccount(stored).email==w.account.email,
+              "new profiles are protected for this Windows user");
+        Check(GoogleAuthService.DecodeAccount("{\"mode\":\"offline\"}").mode=="offline","read older offline profiles");
+        Check(!url.Contains("access_type=offline"),"no Google refresh token requested");
         string request=w.Plan("scan");
         Check(w.account.LogLabel=="Google" && !request.Contains(w.account.email) && !request.Contains(w.account.name),
               "run plans omit the Google profile");
