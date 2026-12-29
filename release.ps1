@@ -67,9 +67,9 @@ try {
         gh release create $tag $msi $zip dist/update.txt --repo $repo --target $sha --draft --prerelease --title "Ripple Windows $version (Alpha)" --notes-file "$work\notes.md"
         if ($LASTEXITCODE) { throw 'Check GitHub for a partial draft.' }
         $drafts=gh api "repos/$repo/releases" | ConvertFrom-Json
-        $draft=$drafts | Where-Object { $_.draft -and $_.tag_name -ceq $tag -and $_.target_commitish -ceq $sha }
-        if ($LASTEXITCODE -or !$draft.id) { throw 'Could not find the new draft.' }
-        $env:DRAFT_ID=[string]$draft.id
+        $pending=$drafts | Where-Object { $_.draft -and $_.tag_name -ceq $tag -and $_.target_commitish -ceq $sha }
+        if ($LASTEXITCODE -or !$pending.id) { throw 'Could not find the new draft.' }
+        $env:DRAFT_ID=[string]$pending.id
         Write-Output "Draft $env:DRAFT_ID"
         & pwsh.exe -NoProfile -File tests/Publish.ps1
         if ($LASTEXITCODE) { throw 'Draft verification failed.' }

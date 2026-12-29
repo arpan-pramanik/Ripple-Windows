@@ -30,7 +30,13 @@ $flags = @('/nologo','/target:winexe',"/platform:$platform",'/optimize+','/codep
 
 $files = (Get-ChildItem 'src\*.cs').FullName
 if ($Test) {
-    Copy-Item -Path 'src\Roboto*.ttf' -Destination build
+    # Windows can keep a font mapped after the first test exits.
+    foreach ($font in Get-ChildItem 'src\Roboto*.ttf') {
+        $target=Join-Path build $font.Name
+        if (!(Test-Path $target) -or (Get-FileHash $target).Hash -ne (Get-FileHash $font.FullName).Hash) {
+            Copy-Item -LiteralPath $font.FullName -Destination $target
+        }
+    }
     & "$fw\csc.exe" @refs @flags /win32icon:src\RippleWindows.ico /define:TEST /out:build\RippleWindows.Test.exe @files tests\Gui.cs
     if ($LASTEXITCODE) { throw 'Test compilation failed' }
     $testRun = Start-Process -FilePath "$PSScriptRoot\build\RippleWindows.Test.exe" -WorkingDirectory $PSScriptRoot -WindowStyle Hidden -PassThru -Wait
