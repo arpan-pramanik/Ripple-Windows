@@ -41,6 +41,9 @@ foreach ($option in 0..7) {
 
 # Only a mock can receive the elevated request. Inspect the exact payload.
 & {
+    # CI runs elevated. Always isolate the Windows recovery commands.
+    function Test-IsAdmin { return $false }
+    function Checkpoint-Computer { throw 'Unexpected real checkpoint path' }
     $mock = [pscustomobject]@{ExitCode=0;Payload=''}
     $mock | Add-Member ScriptMethod WaitForExit {}
     $mock | Add-Member ScriptMethod Dispose {}
@@ -63,6 +66,20 @@ foreach ($option in 0..7) {
     if (!(Confirm-Protection -AllowContinue)) { throw 'Apply mode must continue when restore point cannot be verified' }
 }
 'PASS Checkpoint success, failed verification, cancelled approval, and apply continue-on-skip'
+
+& {
+    function Test-IsAdmin { return $true }
+    function Checkpoint-Computer { param($Description,$RestorePointType,$WarningAction,$ErrorAction)
+        $script:fakePoint=$Description
+    }
+    function Get-ComputerRestorePoint { param($ErrorAction)
+        [pscustomobject]@{Description=$script:fakePoint}
+    }
+    if (!(Confirm-Protection) -or $script:fakePoint -ne "Ripple Windows - before changes $runId") {throw 'Admin point not verified'}
+    function Get-ComputerRestorePoint { param($ErrorAction) [pscustomobject]@{Description='Older point'} }
+    if (Confirm-Protection) {throw 'Unrelated point was accepted'}
+}
+'PASS Elevated recovery checks with simulated restore points'
 
 # Verify non-admin system stage degrades gracefully when Windows denies approval.
 & {
