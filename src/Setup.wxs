@@ -1,0 +1,39 @@
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+<Product Id="*" Name="Wisor (Alpha)" Language="1033" Version="0.0.4" Manufacturer="Arpan" UpgradeCode="928C781A-E511-45BB-85EE-EB26547DE773">
+ <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited"/>
+ <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Wisor is already installed."/>
+ <MediaTemplate EmbedCab="yes"/>
+ <Condition Message="Wisor requires 64-bit Windows 10 or Windows 11.">Installed OR (VersionNT64)</Condition>
+ <Icon Id="Wisor.exe" SourceFile="src\Wisor.ico"/>
+ <Property Id="ARPPRODUCTICON" Value="Wisor.exe"/>
+ <Property Id="ARPURLINFOABOUT" Value="https://arpanpramanik.in"/>
+ <Directory Id="TARGETDIR" Name="SourceDir">
+  <Directory Id="LocalAppDataFolder">
+   
+    <Directory Id="INSTALLDIR" Name="Wisor Alpha">
+     <Component Id="DesktopApp" Guid="E261FF02-EDC3-437A-9EFE-CF7481CFBBBA" Win64="yes">
+      <File Id="Program" Source="dist\Mint\Wisor.exe"/>
+      <File Source="dist\Mint\Roboto-Regular.ttf" DefaultLanguage="0"/>
+      <File Source="dist\Mint\Roboto-Medium.ttf" DefaultLanguage="0"/>
+      <File Source="dist\Mint\Roboto-LICENSE.txt"/>
+      <Shortcut Id="Launch" Directory="ProgramMenuFolder" Name="Wisor (Alpha)" Target="[#Program]" WorkingDirectory="INSTALLDIR" Icon="Wisor.exe"/>
+      <RemoveFolder Id="Cleanup" On="uninstall" Directory="INSTALLDIR"/>
+      <RegistryValue Root="HKCU" Key="Software\Arpan\Wisor" Name="Version" Type="string" Value="[ProductVersion]" KeyPath="yes"/>
+     </Component>
+    </Directory>
+  </Directory>
+  <Directory Id="ProgramMenuFolder"/>
+ </Directory>
+ <Feature Id="Wisor" Title="Wisor" Level="1"><ComponentRef Id="DesktopApp"/></Feature>
+ <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR"/>
+ <WixVariable Id="WixUIDialogBmp" Value="build\setup-312.bmp"/>
+ <WixVariable Id="WixUIBannerBmp" Value="build\setup-58.bmp"/>
+ <UI>
+   <UIRef Id="WixUI_InstallDir"/>
+   <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="5">NOT Installed</Publish>
+   <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="5">NOT Installed</Publish>
+ </UI>
+</Product>
+</Wix>
+
+

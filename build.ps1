@@ -1,0 +1,52 @@
+param([switch]$Test, [switch]$NoMsi)
+$ErrorActionPreference = 'Stop'
+Set-Location $PSScriptRoot
+[void][IO.Directory]::CreateDirectory("$PSScriptRoot\build")
+[void][IO.Directory]::CreateDirectory("$PSScriptRoot\dist")
+$source = [IO.File]::ReadAllText("$PSScriptRoot\wisor.sh")
+function Extract-Block($start,$stop) {
+    $i = $source.IndexOf($start)
+    $j = $source.IndexOf($stop,$i)
+    if ($i -lt 0 -or $j -le $i) { throw "Missing shared functions at $start" }
+    return $source.Substring($i,$j-$i)
+}
+$engine = (Extract-Block 'function Test-PlainDirectory' 'function Confirm-AppRemoval') +
+          (Extract-Block 'function Set-Preference' 'function Select-Appearance') +
+          (Extract-Block 'function Update-Preferences' 'function Finish-Panel') +
+          [IO.File]::ReadAllText("$PSScriptRoot\src\Engine.ps1")
+$null = [scriptblock]::Create($engine)
+[IO.File]::WriteAllText("$PSScriptRoot\build\Engine.ps1",$engine)
+$fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+$refs = @('PresentationFramework','PresentationCore','WindowsBase') | ForEach-Object { "/r:$fw\WPF\$_.dll" }
+$flags = @('/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001','/r:System.Xaml.dll','/r:System.Web.Extensions.dll','/r:System.Security.dll',
+    '/resource:build\Engine.ps1,engine','/resource:src\Theme.xaml,theme','/win32manifest:src\app.manifest')
+& "$PSScriptRoot\src\Icon.ps1"
+
+$files = (Get-ChildItem 'src\*.cs').FullName
+if ($Test) {
+    Copy-Item -Path 'src\Roboto*.ttf' -Destination build
+    & "$fw\csc.exe" @refs @flags /win32icon:src\Wisor.ico /define:TEST /out:build\Wisor.Test.exe @files tests\Gui.cs
+    if ($LASTEXITCODE) { throw 'Test compilation failed' }
+    $testRun = Start-Process -FilePath "$PSScriptRoot\build\Wisor.Test.exe" -WorkingDirectory $PSScriptRoot -WindowStyle Hidden -PassThru -Wait
+    Get-Content build\results.txt
+    if ($testRun.ExitCode) { throw 'GUI tests failed' }
+    return
+}
+[void][IO.Directory]::CreateDirectory("$PSScriptRoot\dist\Mint")
+Copy-Item -Path 'src\Roboto*' -Destination dist\Mint
+& "$fw\csc.exe" @refs @flags /win32icon:src\Wisor.ico /out:dist\Mint\Wisor.exe @files
+if ($LASTEXITCODE) { throw 'Compilation failed' }
+Compress-Archive -Path dist\Mint\Wisor.exe,dist\Mint\Roboto* -DestinationPath dist\Wisor-0.0.4-alpha-portable.zip -Force
+if ($NoMsi) { return }
+if (!(Test-Path build\wix\candle.exe)) {
+    if (!(Test-Path build\wix.zip)) {
+        Invoke-WebRequest -UseBasicParsing https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip -OutFile build\wix.zip
+    }
+    if ((Get-FileHash build\wix.zip).Hash -ne '6AC824E1642D6F7277D0ED7EA09411A508F6116BA6FAE0AA5F2C7DAA2FF43D31') { throw 'WiX archive mismatch' }
+    Expand-Archive build\wix.zip build\wix
+}
+& build\wix\candle.exe -nologo -arch x64 -out build\Setup.wixobj src\Setup.wxs
+if ($LASTEXITCODE) { throw 'Installer compile failed' }
+& build\wix\light.exe -nologo -ext WixUIExtension -spdb -out dist\Wisor-0.0.4-alpha.msi build\Setup.wixobj
+if ($LASTEXITCODE) { throw 'Installer link failed' }
+

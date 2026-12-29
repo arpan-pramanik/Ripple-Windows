@@ -1,0 +1,384 @@
+using System;
+using System.IO;
+using System.Reflection;
+using System.Linq;
+using System.Collections.Generic;
+using System.Threading;
+using System.Diagnostics;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Security.Principal;
+using System.Web.Script.Serialization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Automation;
+using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+using System.Windows.Interop;
+using Microsoft.Win32;
+
+[assembly:AssemblyTitle("Wisor (Alpha)")]
+[assembly:AssemblyCompany("Arpan")]
+[assembly:AssemblyVersion("0.0.4.0")]
+[assembly:AssemblyFileVersion("0.0.4.0")]
+[assembly:AssemblyInformationalVersion("0.0.4-alpha")]
+
+partial class Wisor : Window {
+    class AppItem {
+        public string id,name,state;
+        public bool chosen;
+        public bool Used { get {return state=="Ask" || state=="Running";} }
+    }
+    readonly List<AppItem> apps = new List<AppItem>();
+    readonly bool[] hide = new bool[8];
+    readonly StringBuilder transcript = new StringBuilder();
+    bool user=true,system=true,prefetch=true,repair=true,tune=true;
+    bool busy,scanned,changing,complete,dark,restore,needsScan;
+    bool protect=true,blocked,checkpoint;
+    bool authBusy;
+    int issues,windowsBuild,preferenceCount,percent=-1;
+    long files,bytes;
+    string stage="",logPath="",error="",page="Overview",authStatus="",authError="";
+    AccountState account = new AccountState();
+    readonly GoogleAuthService authService = new GoogleAuthService();
+    string[] navNames={"Overview","Appearance","Apps","Cleanup","Windows","Activity","Restore"};
+    string[] navIcons={"\uE80F","\uE790","\uE71D","\uE74D","\uE770","\uE81C","\uE7A7"};
+    TextBox consoleBox;
+    TextBlock stageLabel;
+    Border track;
+    static string Resource(string name) {
+        using(var r = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream(name))) return r.ReadToEnd();
+    }
+    static bool CheckIsAdmin() {
+        try {
+            using (var identity = WindowsIdentity.GetCurrent()) {
+                return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+            }
+        } catch (Exception) { return false; }
+    }
+    static readonly bool IsAdmin = CheckIsAdmin();
+    static Mutex appMutex;
+    [STAThread] static int Main(string[] args) {
+        try {
+            var app = new Application();
+            app.Resources = (ResourceDictionary)XamlReader.Parse(Resource("theme"));
+#if TEST
+            return Tests();
+#else
+            bool elevatedRelaunch = args != null && args.Any(a => a == "--elevated");
+            bool first = false;
+            int attempts = elevatedRelaunch ? 12 : 1;
+            for (int i = 0; i < attempts; i++) {
+                appMutex = new Mutex(true, @"Local\WisorDesktop-003", out first);
+                if (first) break;
+                appMutex.Dispose();
+                appMutex = null;
+                if (i + 1 < attempts) Thread.Sleep(250);
+            }
+            if (!first) { MessageBox.Show("Wisor is already open.","Wisor"); return 0; }
+            try {
+                var w=new Wisor();
+                w.account = GoogleAuthService.LoadAccount();
+                w.Loaded += delegate {
+                    if (w.account.IsSignedIn) {
+                        w.Draw("Overview");
+                        w.Run("scan");
+                    } else {
+                        w.Draw("Welcome");
+                    }
+                };
+                return app.Run(w);
+            } finally {
+                if (appMutex != null) {
+                    try { appMutex.ReleaseMutex(); } catch (Exception) { }
+                    appMutex.Dispose();
+                    appMutex = null;
+                }
+            }
+#endif
+        } catch(Exception ex) {
+#if TEST
+            File.WriteAllText(@"build\results.txt", ex.ToString());
+#else
+            MessageBox.Show(ex.Message,"Wisor could not start",MessageBoxButton.OK,MessageBoxImage.Error);
+#endif
+            return 1;
+        }
+    }
+    static bool WindowsDark(){
+        try {
+            return Equals(Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1),0);
+        } catch (Exception) { return false; }
+    }
+    void FollowTheme(bool useDark){
+        if(dark==useDark)return;
+        dark=useDark;
+        Background=B(bg);
+        if(Content!=null)Draw(page);
+    }
+    IntPtr ThemeNotice(IntPtr hwnd,int msg,IntPtr wp,IntPtr lp,ref bool handled){
+        if(msg==0x001A || msg==0x031A) // WM_SETTINGCHANGE, WM_THEMECHANGED
+            Dispatcher.BeginInvoke(new Action(()=>FollowTheme(WindowsDark())));
+        return IntPtr.Zero;
+    }
+    Wisor(){
+        dark=WindowsDark();
+        SourceInitialized+=delegate { ((HwndSource)PresentationSource.FromVisual(this)).AddHook(ThemeNotice); };
+        Activated+=delegate { FollowTheme(WindowsDark()); };
+        Title="Wisor (Alpha)   •   v0.0.4";
+        Width=Math.Min(1100,SystemParameters.WorkArea.Width);
+        Height=Math.Min(796,SystemParameters.WorkArea.Height);
+        MinWidth=Math.Min(816,Width); MinHeight=Math.Min(544,Height);
+        WindowStartupLocation=WindowStartupLocation.CenterScreen;
+        FontFamily=new FontFamily(new Uri(AppDomain.CurrentDomain.BaseDirectory),"./#Roboto, Segoe UI");
+        TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
+        UseLayoutRounding=true;
+        Background=B(bg);
+        Closing += delegate(object s, System.ComponentModel.CancelEventArgs e){
+            if(changing) { e.Cancel=true; MessageBox.Show(this,"Wait for Windows to finish. You can minimize Wisor while it works.","Wisor"); return; }
+            if(authBusy) authService.Cancel();
+        };
+    }
+    static bool IsSafeDirectory(string path) {
+        try {
+            if (String.IsNullOrEmpty(path)) return false;
+            string full = Path.GetFullPath(path);
+            if (!String.Equals(full.TrimEnd('\\'), path.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) return false;
+            var dir = new DirectoryInfo(full);
+            while (dir != null) {
+                var attr = File.GetAttributes(dir.FullName);
+                if ((attr & FileAttributes.Directory) == 0 || (attr & FileAttributes.ReparsePoint) != 0) return false;
+                dir = dir.Parent;
+            }
+            return true;
+        } catch (Exception) { return false; }
+    }
+    static string[] LogFolderCandidates() {
+        return new string[] {
+            @"C:\Wisor\Logs",
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Wisor", "Logs")
+        };
+    }
+    static string ResolveLogFolder() {
+        foreach (string dir in LogFolderCandidates()) {
+            try {
+                Directory.CreateDirectory(dir);
+                if (!IsSafeDirectory(dir)) continue;
+                string probe = Path.Combine(dir, ".wisor-probe-" + Guid.NewGuid().ToString("N"));
+                File.Open(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None).Dispose();
+                File.Delete(probe);
+                return dir;
+            } catch (Exception) { }
+        }
+        return "";
+    }
+    static void LogAuthEvent(string message) {
+        try {
+            string dir = ResolveLogFolder();
+            if (String.IsNullOrEmpty(dir)) return;
+            string file = Path.Combine(dir, "wisor-auth.log");
+            string line = "[" + DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture) + "] [AUTH] " + message + Environment.NewLine;
+            File.AppendAllText(file, line, Encoding.UTF8);
+        } catch (Exception) { }
+    }
+    void StartSignIn() {
+        if (authBusy || changing) return;
+        authBusy = true;
+        authError = "";
+        authStatus = "Opening Google sign-in in your browser…";
+        Draw("Welcome");
+        ThreadPool.QueueUserWorkItem(delegate {
+            try {
+                var result = authService.SignIn(msg => Dispatcher.BeginInvoke(new Action(() => {
+                    authStatus = msg;
+                    if (stageLabel != null && page == "Welcome") stageLabel.Text = authStatus;
+                })));
+                Dispatcher.BeginInvoke(new Action(() => {
+                    authBusy = false;
+                    authStatus = "";
+                    authError = "";
+                    account = result;
+                    LogAuthEvent("Signed in with Google: " + account.LogLabel);
+                    Draw("Overview");
+                    if (!scanned && !busy) Run("scan");
+                }));
+            } catch (OperationCanceledException) {
+                Dispatcher.BeginInvoke(new Action(() => {
+                    authBusy = false;
+                    authStatus = "";
+                    authError = "Sign-in cancelled.";
+                    LogAuthEvent("Google sign-in cancelled by user");
+                    Draw("Welcome");
+                }));
+            } catch (Exception ex) {
+                Dispatcher.BeginInvoke(new Action(() => {
+                    authBusy = false;
+                    authStatus = "";
+                    authError = ex.Message;
+                    LogAuthEvent("Google sign-in failed: " + ex.Message);
+                    Draw("Welcome");
+                }));
+            }
+        });
+    }
+    void CancelSignIn() {
+        if (!authBusy) return;
+        authService.Cancel();
+    }
+    void OpenSignIn() {
+        if (changing) return;
+        authError = "";
+        authStatus = "";
+        Draw("Welcome");
+    }
+    void SignOut() {
+        if (changing) return;
+        string prev = account.LogLabel;
+        GoogleAuthService.ClearAccount();
+        account = new AccountState();
+        authError = "";
+        authStatus = "";
+        LogAuthEvent("Signed out: " + prev);
+        Draw("Welcome");
+    }
+    string Plan(string mode){
+        var selected=apps.Where(x=>x.chosen).ToList();
+        var p=new { mode=mode, protect=protect, user=user, system=system, prefetch=prefetch, repair=repair, tune=tune,
+            account=account.LogLabel,
+            visuals=Enumerable.Range(1,8).Where(i=>hide[i-1]).ToArray(),
+            apps=selected.Select(x=>x.id).ToArray(),
+            consented=selected.Where(x=>x.Used).Select(x=>x.id).ToArray() };
+        return new JavaScriptSerializer().Serialize(p);
+    }
+    void Run(string mode) {
+        if(busy) return;
+        if(mode=="apply" && (!scanned || needsScan || page!="Review" || !Any())) return;
+        if((mode=="restore"||mode=="checkpoint")&&page!="Restore")return;
+        string plan=Plan(mode);
+        blocked=false;checkpoint=mode=="checkpoint";
+        changing=mode!="scan"; restore=mode=="restore";
+        if(!changing) { apps.Clear(); scanned=false; needsScan=false; files=bytes=0; }
+        busy=true; complete=false; error=logPath=""; issues=0; percent=-1;
+        stage=changing ? "Preparing changes" : "Checking your PC";
+        transcript.Clear();
+        Draw(changing?"Activity":"Overview");
+        ThreadPool.QueueUserWorkItem(delegate {
+            int code=-1;
+            try { code=Execute(plan, line=>Dispatcher.BeginInvoke(new Action(()=>Receive(line)))); }
+            catch(Exception e){ Dispatcher.BeginInvoke(new Action(()=>Receive("ERROR|"+e.Message))); }
+            Dispatcher.BeginInvoke(new Action(()=>Finish(code)));
+        });
+    }
+    static int Execute(string plan,Action<string> receive){
+        string exe=Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe");
+        var psi=new ProcessStartInfo(exe,"-NoLogo -NoProfile -NonInteractive -Command \"& ([scriptblock]::Create([Console]::In.ReadToEnd()))\""){
+            UseShellExecute=false,WorkingDirectory=Environment.SystemDirectory,CreateNoWindow=true,
+            RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8
+        };
+        using(var p=Process.Start(psi)){
+            var err=p.StandardError.ReadToEndAsync();
+            string script="$request='"+Convert.ToBase64String(Encoding.UTF8.GetBytes(plan))+"'\r\n"+Resource("engine");
+            byte[] data=Encoding.ASCII.GetBytes(script);
+            p.StandardInput.BaseStream.Write(data,0,data.Length);
+            p.StandardInput.Close();
+            string line;
+            while((line=p.StandardOutput.ReadLine())!=null) receive(line);
+            p.WaitForExit();
+            if(!String.IsNullOrWhiteSpace(err.Result)) receive("ERROR|"+err.Result.Trim());
+            return p.ExitCode;
+        }
+    }
+    bool gotDone;
+    void Receive(string raw){
+        string[] a=raw.Split('|');
+        string msg=raw.Substring(raw.IndexOf('|')+1);
+        switch(a[0]){
+            case "APP":
+                if(a.Length==4) apps.Add(new AppItem{id=a[1],name=a[2],state=a[3],chosen=a[3]=="Remove"});
+                break;
+            case "CACHE": files=long.Parse(a[1]);bytes=long.Parse(a[2]);break;
+            case "SETTINGS": preferenceCount=int.Parse(a[1]);windowsBuild=int.Parse(a[2]);break;
+            case "FILE":logPath=msg;break;
+            case "BLOCKED":blocked=true;error=msg;break;
+            case "DONE":issues=int.Parse(msg);gotDone=true;break;
+            case "STAGE":stage=msg;percent=-1;break;
+            default:
+                if(a[0]=="ERROR") error=msg;
+                if(msg.StartsWith("Starting DISM")) {stage="Repairing the Windows image";percent=-1;}
+                if(msg.StartsWith("Starting sfc")) {stage="Checking protected system files";percent=-1;}
+                if(msg.StartsWith("Windows Temp") || msg.StartsWith("Prefetch traces")) stage="Cleaning Windows caches";
+                var m=Regex.Match(msg,@"\b(\d{1,3})(?:[.,]\d+)?\s*%");
+                if(m.Success) percent=Math.Min(100,int.Parse(m.Groups[1].Value));
+                transcript.AppendLine(msg);
+                if(consoleBox!=null){ consoleBox.AppendText(msg+Environment.NewLine); consoleBox.ScrollToEnd(); }
+                break;
+        }
+        if(stageLabel!=null) stageLabel.Text=stage+(percent>=0?"   "+percent+"%":"");
+        if(track!=null) ProgressWidth();
+    }
+    void ProgressWidth(){
+        var parent=track.Parent as Grid;
+        if(parent==null || parent.ActualWidth<=0)return;
+        if(percent<0){
+            if(track.RenderTransform is TranslateTransform)return;
+            track.Width=motion?parent.ActualWidth*.27:parent.ActualWidth;
+            var shift=new TranslateTransform();track.RenderTransform=shift;
+            if(motion)shift.BeginAnimation(TranslateTransform.XProperty,new DoubleAnimation(0,parent.ActualWidth*.73,TimeSpan.FromSeconds(1.25)){AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever,EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut}});
+        } else {
+            track.RenderTransform=Transform.Identity;
+            double target=parent.ActualWidth*percent/100;
+            if(track.Width==target)return;
+            double from=track.Width;
+            track.Width=target;
+            if(from<target)Move(track,WidthProperty,from,target,180);
+        }
+    }
+    void Finish(int code){
+        if((!gotDone || (code!=0 && code!=2)) && error=="") error="The Windows process stopped early. Check the activity log.";
+        gotDone=false;
+        if(blocked || checkpoint){complete=false;}
+        else if(changing){needsScan=true; complete=true; scanned=false;}
+        else scanned=error=="";
+        busy=changing=false;
+        stage=blocked?"Restore point unavailable":error!=""?"Could not finish":checkpoint?"Restore point verified":issues>0?"Finished with warnings":complete?(restore?"Preferences restored":"Finished"):"Scan complete";
+        if(restore && error=="" && issues==0) {
+            Array.Clear(hide,0,hide.Length);
+            if(preferenceCount==0)stage="No saved changes to restore";
+        }
+        string ts=DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss.fff",System.Globalization.CultureInfo.InvariantCulture);
+        if(blocked || error!="") transcript.AppendLine("["+ts+"] [FAILED] "+stage+(error!=""?" - "+error:""));
+        else if(issues>0) transcript.AppendLine("["+ts+"] [DONE] Completed with "+Summary(issues,"warning","warnings"));
+        else transcript.AppendLine("["+ts+"] [DONE] Completed - "+stage);
+        if(complete)protect=true;
+        percent=-1;
+        Draw(page);
+    }
+    bool Any(){ return tune||user||system||prefetch||repair||hide.Any(x=>x)||apps.Any(x=>x.chosen); }
+    string SizeText(){ return bytes<1048576? (bytes/1024d).ToString("0.#")+" KB" : bytes<1073741824?(bytes/1048576d).ToString("0.#")+" MB":(bytes/1073741824d).ToString("0.0")+" GB"; }
+    void RestartAsAdmin() {
+        if (changing) return;
+        try {
+            if (appMutex != null) {
+                try { appMutex.ReleaseMutex(); } catch (Exception) { }
+                appMutex.Dispose();
+                appMutex = null;
+            }
+            var psi = new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName, "--elevated") {
+                UseShellExecute = true,
+                Verb = "runas"
+            };
+            Process.Start(psi);
+            Application.Current.Shutdown();
+        } catch (Exception ex) {
+            bool got;
+            if (appMutex == null) appMutex = new Mutex(true, @"Local\WisorDesktop-003", out got);
+            MessageBox.Show(this, "Could not restart as administrator: " + ex.Message, "Wisor");
+        }
+    }
+    void Open(string target) {
+        try { Process.Start(new ProcessStartInfo(target){UseShellExecute=true}); }
+        catch(Exception ex) {MessageBox.Show(this,ex.Message,"Wisor");}
+    }
+}
