@@ -4,7 +4,8 @@
 !/.gitignore
 !/.gitattributes
 !/build.ps1
-!/wisor.sh
+!/ripple.sh
+!/release.ps1
 !/src/*.cs
 !/src/*.ps1
 !/src/*.xaml

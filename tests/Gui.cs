@@ -33,8 +33,11 @@ partial class RippleWindows {
     }
     static int Tests(){
         File.WriteAllText(@"build\results.txt","");
-        Check(NewerRelease("v0.0.4\nv0.0.6-alpha\nv0.0.5")=="v0.0.6-alpha","highest newer release");
-        Check(NewerRelease("v0.0.5\nv0.0.4\nv9.0.0/evil")==null,"ignore old and malformed tags");
+        var current=typeof(RippleWindows).Assembly.GetName().Version;
+        string tag="v"+current.ToString(3);
+        string future="v"+new Version(current.Major,current.Minor,current.Build+1)+"-alpha";
+        Check(NewerRelease(tag+"\n"+future+"\nv0.0.1")==future,"highest newer release");
+        Check(NewerRelease(tag+"\nv0.0.1\nv999.0.0/evil")==null,"ignore old and malformed tags");
         var w=new RippleWindows();
         w.motion=false;
         string verifier=GoogleAuthService.CreateVerifier();
@@ -109,6 +112,9 @@ partial class RippleWindows {
               Buttons((UIElement)w.Content).Any(x=>AutomationProperties.GetName(x)=="Open log folder"),
               "activity page exposes log file and folder");
         w.account=new AccountState{mode="google",name="Arpan",email="arpan@example.com"};
+        string request=w.Plan("scan");
+        Check(w.account.LogLabel=="Google" && !request.Contains(w.account.email) && !request.Contains(w.account.name),
+              "run plans omit the Google profile");
         w.Draw("Overview");w.RenderPage("Compact",800,480);
         Check(Buttons((UIElement)w.Content).Any(x=>AutomationProperties.GetName(x)=="Sign out"),"signed-in sidebar sign-out button");
         w.RenderPage("SignedIn");
