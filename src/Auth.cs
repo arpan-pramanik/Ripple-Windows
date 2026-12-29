@@ -202,6 +202,7 @@ class GoogleAuthService {
         HttpListener listener = StartLoopback(out redirectUri);
         lock (sync) { activeListener = listener; }
         try {
+            // Keep this one local. Only the challenge goes to the browser.
             string verifier = CreateVerifier();
             string challenge = CreateChallenge(verifier);
             string expectedState = CreateState();
