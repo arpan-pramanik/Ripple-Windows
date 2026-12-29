@@ -26,7 +26,7 @@ class AccountState {
     }
     public string LogLabel {
         get {
-            if (IsSignedIn) return String.IsNullOrWhiteSpace(name) ? email : name + " (" + email + ")";
+            if (IsSignedIn) return "Google";
             if (mode == "offline") return "Offline mode";
             return "First launch";
         }

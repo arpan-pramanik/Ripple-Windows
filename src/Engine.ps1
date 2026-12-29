@@ -53,7 +53,7 @@ function Initialize-RunLog($mode, $plan) {
     try {
         [IO.File]::Open($path,'CreateNew','Write','Read').Dispose()
         $script:log = $path
-        $accountLabel = if ($plan -and $plan.account) { ([string]$plan.account).Replace("`r",' ').Replace("`n",' ') } else { 'Offline mode' }
+        $accountLabel = if ($plan.account -eq "Google") { "Google" } else { "Offline mode" }
         $header = @(
             '============================================================',
             'Ripple Windows (Alpha) v0.0.5 - Run Log',

@@ -201,7 +201,7 @@ partial class RippleWindows : Window {
                     authStatus = "";
                     authError = "";
                     account = result;
-                    LogAuthEvent("Signed in with Google: " + account.LogLabel);
+                    LogAuthEvent("Signed in with Google");
                     Draw("Overview");
                     if (!scanned && !busy) Run("scan");
                 }));
@@ -218,7 +218,7 @@ partial class RippleWindows : Window {
                     authBusy = false;
                     authStatus = "";
                     authError = ex.Message;
-                    LogAuthEvent("Google sign-in failed: " + ex.Message);
+                    LogAuthEvent("Google sign-in failed");
                     Draw("Welcome");
                 }));
             }
