@@ -37,6 +37,11 @@ $work=Join-Path $PSScriptRoot ('build\release-'+[guid]::NewGuid().ToString('N'))
 git archive --format=zip "--output=$work\source.zip" $sha
 if ($LASTEXITCODE) { throw 'Could not export the commit.' }
 Expand-Archive -LiteralPath "$work\source.zip" -DestinationPath "$work\source"
+# The build verifies the WiX archive hash before extraction.
+if (Test-Path build/wix.zip) {
+    [void][IO.Directory]::CreateDirectory("$work/source/build")
+    Copy-Item build/wix.zip "$work/source/build/wix.zip"
+}
 Push-Location "$work\source"
 try {
     foreach ($step in 'build.ps1 -Test','build.ps1 -Test -TestX86','tests\Engine.tests.ps1','tests\ripple.tests.ps1','build.ps1') {
