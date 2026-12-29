@@ -51,9 +51,7 @@ try {
     }
     $msi="dist\RippleWindows-$version-alpha.msi"
     $zip="dist\RippleWindows-$version-alpha-portable.zip"
-    $hashes=Get-FileHash $msi,$zip | ForEach-Object { $_.Hash+'  '+[IO.Path]::GetFileName($_.Path) }
-    $body=$notes+[Environment]::NewLine+[Environment]::NewLine+'The update record is signed. The MSI and executable do not have Windows code-signing certificates. Extract the entire ZIP before opening RippleWindows.exe.'+[Environment]::NewLine+[Environment]::NewLine+'SHA-256'+[Environment]::NewLine+[Environment]::NewLine+'    '+($hashes -join ([Environment]::NewLine+'    '))
-    [IO.File]::WriteAllText("$work\notes.md",$body)
+    [IO.File]::WriteAllText("$work\notes.md",$notes)
     "Review packages in $work\source\dist"
     if ($Draft) {
         # Only the release owner can sign updates. CI verifies the public key.
