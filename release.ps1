@@ -14,11 +14,12 @@ foreach ($file in 'src/RippleWindows.cs','src/app.manifest','src/Engine.ps1','sr
 }
 if ($CheckOnly) { "Checked $tag."; return }
 $notes=''
-if ($Draft) {
+if ($Draft -or $NotesFile) {
     if (!$NotesFile) { throw 'Supply the release notes with -NotesFile.' }
     $notes=(Get-Content -LiteralPath $NotesFile -Raw -Encoding UTF8).Trim()
-    if (!$notes.StartsWith("## Changelog")) { throw 'Add a Changelog section.' }
+    if (!$notes.StartsWith("## Changelog") -or $notes -notmatch '(?m)^- \S') { throw 'Include a Changelog heading and at least one bullet.' }
 }
+
 $sha=git rev-parse HEAD
 if ($LASTEXITCODE -or !$sha) { throw 'Missing commit.' }
 $dirty=git status --porcelain
@@ -46,11 +47,33 @@ try {
     $msi="dist\RippleWindows-$version-alpha.msi"
     $zip="dist\RippleWindows-$version-alpha-portable.zip"
     $hashes=Get-FileHash $msi,$zip | ForEach-Object { $_.Hash+'  '+[IO.Path]::GetFileName($_.Path) }
-    $body=$notes+[Environment]::NewLine+[Environment]::NewLine+'Unsigned alpha builds. Extract the entire ZIP before opening RippleWindows.exe.'+[Environment]::NewLine+[Environment]::NewLine+'SHA-256'+[Environment]::NewLine+[Environment]::NewLine+'    '+($hashes -join ([Environment]::NewLine+'    '))
+    $body=$notes+[Environment]::NewLine+[Environment]::NewLine+'The update record is signed. The MSI and executable do not have Windows code-signing certificates. Extract the entire ZIP before opening RippleWindows.exe.'+[Environment]::NewLine+[Environment]::NewLine+'SHA-256'+[Environment]::NewLine+[Environment]::NewLine+'    '+($hashes -join ([Environment]::NewLine+'    '))
     [IO.File]::WriteAllText("$work\notes.md",$body)
     "Review packages in $work\source\dist"
     if ($Draft) {
-        gh release create $tag $msi $zip --repo $repo --target $sha --draft --prerelease --title "Ripple Windows $version (Alpha)" --notes-file "$work\notes.md"
+        # Only the release owner can sign updates. CI verifies the public key.
+        $provider=[Security.Cryptography.CspParameters]::new(24)
+        $provider.KeyContainerName='RippleWindows.Release.v1'
+        $provider.Flags=[Security.Cryptography.CspProviderFlags]::UseExistingKey
+        $rsa=[Security.Cryptography.RSACryptoServiceProvider]::new($provider)
+        try {
+            $key=[regex]::Match((Get-Content src/InstallUpdate.cs -Raw),'UpdatePublicKey="([^"]+)"').Groups[1].Value
+            if ($rsa.ToXmlString($false) -cne $key) {throw 'Wrong release key.'}
+            $record=@($tag,(Get-FileHash $msi).Hash,(Get-FileHash $zip).Hash,(Get-FileHash dist/Mint/RippleWindows.exe).Hash)
+            $bytes=[Text.Encoding]::ASCII.GetBytes(($record -join [char]10))
+            $signature=$rsa.SignData($bytes,'SHA256')
+            ($record + [Convert]::ToBase64String($signature)) | Set-Content dist/update.txt -Encoding Ascii
+        } finally { $rsa.Dispose() }
+        gh release create $tag $msi $zip dist/update.txt --repo $repo --target $sha --draft --prerelease --title "Ripple Windows $version (Alpha)" --notes-file "$work\notes.md"
         if ($LASTEXITCODE) { throw 'Check GitHub for a partial draft.' }
+        $drafts=gh api "repos/$repo/releases" | ConvertFrom-Json
+        $draft=$drafts | Where-Object { $_.draft -and $_.tag_name -ceq $tag -and $_.target_commitish -ceq $sha }
+        if ($LASTEXITCODE -or !$draft.id) { throw 'Could not find the new draft.' }
+        $env:DRAFT_ID=[string]$draft.id
+        Write-Output "Draft $env:DRAFT_ID"
+        & pwsh.exe -NoProfile -File tests/Publish.ps1
+        if ($LASTEXITCODE) { throw 'Draft verification failed.' }
+        gh workflow run windows.yml --repo $repo --ref main -f "draft_id=$env:DRAFT_ID"
+        if ($LASTEXITCODE) { throw 'Draft is ready. Retry the Windows workflow with the draft ID.' }
     }
 } finally { Pop-Location }

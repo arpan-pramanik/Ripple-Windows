@@ -1,20 +1,93 @@
+<div align="center">
+
 # Ripple Windows
 
 A Windows debloater toolkit by [Arpan](https://arpanpramanik.in)
 
-## Getting started
+**[Download Ripple](https://github.com/arpan-pramanik/Ripple-Windows/releases)** &nbsp; · &nbsp; [Build it yourself](#build-it-yourself)
 
-Pick the MSI or extract the portable ZIP from [Releases](https://github.com/arpan-pramanik/Ripple-Windows/releases).
+</div>
 
-Choose **Continue offline** to skip sign-in. Start with a scan. Check the selected apps, choose what to clean and open **Review changes** before applying anything.
+---
 
-> Removing an app can also erase its local data. Back up what you need first. **Restore** can undo preferences, but it cannot recover removed files.
+I started Ripple for an old PC with 8 GB of RAM and a hard drive. I wanted to see what was taking up space, remove the Windows apps I never opened, and keep the bits of Windows I actually liked.
+
+Ripple puts those choices on one screen before you apply them. The first scan leaves your settings and apps alone.
+
+## Pick a download
+
+| If you want to... | Grab this |
+| --- | --- |
+| Keep Ripple in your Start menu | **Installer** · Run the `.msi` file. |
+| Try it without installing | **Portable** · Extract the whole `.zip` and open `RippleWindows.exe`. Keep the fonts beside it. |
+
+Both builds are in [Releases](https://github.com/arpan-pramanik/Ripple-Windows/releases). You only need one. Ripple is still in alpha.
+
+## First run
+
+1. Pick **Continue offline** to get straight to the scan. You don't need a Google account.
+2. Open **Apps** and double-check the ticked boxes. Ripple can miss signs that you've used an app.
+3. Pick what to clean. I'd leave **Prefetch** alone, especially on a hard drive. Windows uses it to open apps faster.
+4. Open **Review changes**. If the list looks right, save your work and apply it.
+
+> **Before you remove an app**
+>
+> Uninstalling can erase data stored inside that app. Back up anything you care about. Ripple can continue if Windows can't create a restore point, so use **Restore > Create point** first if you want to confirm you have one.
+
+## A few things worth knowing
+
+| Page | What you'll find |
+| --- | --- |
+| Appearance | Keep or turn off individual effects. Everything starts on **Keep**. |
+| Cleanup | Temporary files and caches. Locked files are skipped. |
+| Windows | Optional system repairs. Keep your PC plugged in and online while they run. |
+| Activity | Progress and the result of each step. Check here if Windows skips something. |
+| Restore | Undo saved preferences, find removed apps in the Store, or open Windows recovery. |
+
+**Undo settings** leaves later edits alone. It can't bring back deleted files or app data. If you're uninstalling Ripple and want your old preferences back, undo them first.
+
+<details>
+<summary><strong>Will it run on my PC?</strong></summary>
+
+Ripple targets Windows 10 and 11 with Windows PowerShell 5.1 and .NET Framework 4.8. On Windows 11 ARM64, use .NET Framework 4.8.1. There's no specific processor, RAM size or drive type required.
+
+I've tested 32-bit and 64-bit processes on x64 Windows. Native 32-bit Windows and ARM64 hardware still need testing.
+
+</details>
+
+<details>
+<summary><strong>How do updates work?</strong></summary>
+
+Ripple checks when you open it and every six hours after that. When the banner appears, finish your current task and click **Update now**. Ripple downloads the matching package, installs it and reopens.
+
+Open Ripple without administrator privileges to update. If you're on 0.0.4 or 0.0.5, grab a newer build from [Releases](https://github.com/arpan-pramanik/Ripple-Windows/releases) first. Private releases require GitHub CLI signed in with access to this repo.
+
+</details>
 
 ## Build it yourself
 
-From Windows PowerShell 5.1, run the following in the project folder.
+From the project folder in Windows PowerShell 5.1, run
+
+```powershell
+.\build.ps1 -NoMsi
+```
+
+Open `dist\Mint\RippleWindows.exe`. For the installer too, run `.\build.ps1` without the flag.
+
+<details>
+<summary><strong>Run the checks</strong></summary>
 
 ```powershell
 .\build.ps1 -Test
-.\build.ps1
+.\build.ps1 -Test -TestX86
+.\tests\Engine.tests.ps1
+.\tests\ripple.tests.ps1
 ```
+
+The desktop tests run a read-only scan. Cleanup and recovery tests use fixtures. [Windows builds](https://github.com/arpan-pramanik/Ripple-Windows/actions/workflows/windows.yml) run on pushes to main and pull requests.
+
+</details>
+
+---
+
+Ripple uses [Roboto](src/Roboto-LICENSE.txt).
