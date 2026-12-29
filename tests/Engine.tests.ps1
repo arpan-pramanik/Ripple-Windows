@@ -5,6 +5,22 @@ $entry=$source.IndexOf('$plan = [Text.Encoding]::UTF8')
 if ($entry -lt 0) { throw 'Missing plan parser' }
 $end=$source.LastIndexOf('try {',$entry)
 . ([scriptblock]::Create($source.Substring(0,$end)))
+Assert-RunPlan ([pscustomobject]@{mode='repair';repair=$true;account='Offline mode'})
+foreach ($mixed in @(@{mode='apply';repair=$true},@{mode='repair';repair=$true;user=$true},@{mode='repair';repair=$true;apps=@('x')},@{mode='repair';repair=$false})) {
+    $rejected=$false
+    try { Assert-RunPlan ([pscustomobject]$mixed) } catch { $rejected=$true }
+    if (!$rejected) {throw 'Mixed repair was accepted'}
+}
+'PASS Mixed repair requests rejected'
+& {
+    function Test-IsAdmin {return $true}
+    function Run-AdminRepair($tool,$arguments,$emit){$script:tools+=$tool;return $true}
+    function Clear-CacheFiles {throw 'Unexpected cleanup'}
+    $script:tools=@()
+    Invoke-RepairOnly
+    if (($script:tools -join ',') -ne 'DISM.exe,sfc.exe' -or $script:issues){throw 'Repair must run alone in order'}
+}
+'PASS Standalone repair runs DISM then SFC without cleanup'
 function Get-AppxPackage { param($PackageTypeFilter)
     foreach($id in 'used','kept','unused','open','changed','excluded'){
         [pscustomobject]@{Name='Microsoft.BingWeather';PackageFullName=$id}

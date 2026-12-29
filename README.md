@@ -23,6 +23,12 @@ Ripple puts those choices on one screen before you apply them. The first scan le
 
 Both builds are in [Releases](https://github.com/arpan-pramanik/Ripple-Windows/releases). You only need one. Ripple is still in alpha.
 
+## Repair or clean up?
+
+If Windows is acting up, choose **Repair Windows** on the overview. Save your work and keep the PC plugged in. Ripple runs DISM first, then System File Checker. After both finish successfully, a 60-second countdown starts. Pick **Restart later** if you need more time.
+
+Reopen Ripple after restarting to choose what to remove. Cleanup never starts on its own.
+
 ## First run
 
 1. Pick **Continue offline** to get straight to the scan. You don't need a Google account.
@@ -40,7 +46,7 @@ Both builds are in [Releases](https://github.com/arpan-pramanik/Ripple-Windows/r
 | --- | --- |
 | Appearance | Keep or turn off individual effects. Everything starts on **Keep**. |
 | Cleanup | Temporary files and caches. Locked files are skipped. |
-| Windows | Optional system repairs. Keep your PC plugged in and online while they run. |
+| Windows | Adjust background activity or start a separate repair. |
 | Activity | Progress and the result of each step. Check here if Windows skips something. |
 | Restore | Undo saved preferences, find removed apps in the Store, or open Windows recovery. |
 

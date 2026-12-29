@@ -21,9 +21,9 @@ using Microsoft.Win32;
 
 [assembly:AssemblyTitle("Ripple Windows (Alpha)")]
 [assembly:AssemblyCompany("Arpan Pramanik")]
-[assembly:AssemblyVersion("0.0.6.0")]
-[assembly:AssemblyFileVersion("0.0.6.0")]
-[assembly:AssemblyInformationalVersion("0.0.6-alpha")]
+[assembly:AssemblyVersion("0.0.7.0")]
+[assembly:AssemblyFileVersion("0.0.7.0")]
+[assembly:AssemblyInformationalVersion("0.0.7-alpha")]
 
 partial class RippleWindows : Window {
     class AppItem {
@@ -34,7 +34,7 @@ partial class RippleWindows : Window {
     readonly List<AppItem> apps = new List<AppItem>();
     readonly bool[] hide = new bool[8];
     readonly StringBuilder transcript = new StringBuilder();
-    bool user=true,system=true,prefetch=false,repair=true,tune=true;
+    bool user=true,system=true,prefetch=false,tune=true;
     bool busy,scanned,changing,complete,dark,restore,needsScan;
     bool protect=true,blocked,checkpoint;
     bool authBusy;
@@ -84,6 +84,7 @@ partial class RippleWindows : Window {
                 w.account = GoogleAuthService.LoadAccount();
                 w.Loaded += delegate {
                     w.StartReleaseChecks();
+                    if(w.ResumeRepair())return;
                     if (w.account.IsSignedIn || w.account.mode=="offline") {
                         w.Draw("Overview");
                         w.Run("scan");
@@ -129,7 +130,7 @@ partial class RippleWindows : Window {
         dark=WindowsDark();
         SourceInitialized+=delegate { ((HwndSource)PresentationSource.FromVisual(this)).AddHook(ThemeNotice); };
         Activated+=delegate { FollowTheme(WindowsDark()); };
-        Title="Ripple Windows (Alpha)   •   v0.0.6";
+        Title="Ripple Windows (Alpha)   •   v0.0.7";
         Width=Math.Min(1100,SystemParameters.WorkArea.Width);
         Height=Math.Min(796,SystemParameters.WorkArea.Height);
         MinWidth=Math.Min(816,Width); MinHeight=Math.Min(544,Height);
@@ -141,6 +142,7 @@ partial class RippleWindows : Window {
         Closing += delegate(object s, System.ComponentModel.CancelEventArgs e){
             if(updating){ e.Cancel=true; return; }
             if(changing) { e.Cancel=true; MessageBox.Show(this,"Wait for Windows to finish. You can minimize Ripple Windows while it works.","Ripple Windows"); return; }
+            if(restartTimer!=null)restartTimer.Stop();
             if(authBusy) authService.Cancel();
         };
     }
@@ -255,8 +257,11 @@ partial class RippleWindows : Window {
         Draw("Welcome");
     }
     string Plan(string mode){
+        if(mode=="repair")return new JavaScriptSerializer().Serialize(new {
+            mode="repair",repair=true,account=account.LogLabel
+        });
         var selected=apps.Where(x=>x.chosen).ToList();
-        var p=new { mode=mode, protect=protect, user=user, system=system, prefetch=prefetch, repair=repair, tune=tune,
+        var p=new { mode=mode, protect=protect, user=user, system=system, prefetch=prefetch, repair=false, tune=tune,
             account=account.LogLabel,
             visuals=Enumerable.Range(1,8).Where(i=>hide[i-1]).ToArray(),
             apps=selected.Select(x=>x.id).ToArray(),
@@ -264,17 +269,18 @@ partial class RippleWindows : Window {
         return new JavaScriptSerializer().Serialize(p);
     }
     void Run(string mode) {
-        if(busy) return;
+        if(busy || updating || restartPending || (mode=="repair")!=(page=="Repair")) return;
         if(mode=="apply" && (!scanned || needsScan || page!="Review" || !Any())) return;
         if((mode=="restore"||mode=="checkpoint")&&page!="Restore")return;
         string plan=Plan(mode);
+        gotDone=false;repairing=mode=="repair";
         blocked=false;checkpoint=mode=="checkpoint";
         changing=mode!="scan"; restore=mode=="restore";
         if(!changing) { apps.Clear(); scanned=false; needsScan=false; files=bytes=0; }
         busy=true; complete=false; error=logPath=""; issues=0; percent=-1;
-        stage=changing ? "Preparing changes" : "Checking your PC";
+        stage=repairing?"Preparing Windows repair":changing ? "Preparing changes" : "Checking your PC";
         transcript.Clear();
-        Draw(changing?"Activity":"Overview");
+        Draw(repairing?"Repair":changing?"Activity":"Overview");
         ThreadPool.QueueUserWorkItem(delegate {
             int code=-1;
             try { code=Execute(plan, line=>Dispatcher.BeginInvoke(new Action(()=>Receive(line)))); }
@@ -352,6 +358,7 @@ partial class RippleWindows : Window {
         }
     }
     void Finish(int code){
+        if(repairing){FinishRepair(code);return;}
         if((!gotDone || (code!=0 && code!=2)) && error=="") error="The Windows process stopped early. Check the activity log.";
         gotDone=false;
         if(blocked || checkpoint){complete=false;}
@@ -371,7 +378,7 @@ partial class RippleWindows : Window {
         percent=-1;
         Draw(page);
     }
-    bool Any(){ return tune||user||system||prefetch||repair||hide.Any(x=>x)||apps.Any(x=>x.chosen); }
+    bool Any(){ return tune||user||system||prefetch||hide.Any(x=>x)||apps.Any(x=>x.chosen); }
     string SizeText(){ return bytes<1048576? (bytes/1024d).ToString("0.#")+" KB" : bytes<1073741824?(bytes/1048576d).ToString("0.#")+" MB":(bytes/1073741824d).ToString("0.0")+" GB"; }
     void RestartAsAdmin() {
         if (changing) return;

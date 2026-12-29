@@ -1,4 +1,4 @@
-param([switch]$Draft, [switch]$CheckOnly, [string]$NotesFile)
+param([switch]$Draft, [switch]$UpdateSignatureOnly, [switch]$CheckOnly, [string]$NotesFile)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 if ($Draft -and $CheckOnly) { throw 'Choose either a draft or a check.' }
@@ -50,7 +50,7 @@ Push-Location "$work\source"
 try {
     foreach ($step in 'build.ps1 -Test','build.ps1 -Test -TestX86','tests\Engine.tests.ps1','tests\ripple.tests.ps1','build.ps1') {
         $parts=$step.Split(' ')
-        if ($Draft -and $step -eq 'build.ps1') {
+        if ($Draft -and !$UpdateSignatureOnly -and $step -eq 'build.ps1') {
             $parts+='-SignRelease'
         }
         & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File @parts

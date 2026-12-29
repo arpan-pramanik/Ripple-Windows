@@ -45,7 +45,7 @@ partial class RippleWindows {
     }
 
     void RefreshUpdateBar() {
-        if(updateBar==null || available==null)return;
+        if(page=="Repair" || updateBar==null || available==null)return;
         var row=new DockPanel();
         string label=updating?"Downloading and verifying…":updateError??("Update available   ·   Ripple Windows "+available);
         if(!updating) {
@@ -133,7 +133,7 @@ partial class RippleWindows {
     }
 
     void BeginUpdate(){
-        if(updating || busy || changing || authBusy || IsAdmin || available==null)return;
+        if(page=="Repair" || updating || busy || changing || authBusy || IsAdmin || available==null)return;
         updating=true;
         RefreshUpdateBar();
         string tag=available;
