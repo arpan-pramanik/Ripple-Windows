@@ -20,7 +20,7 @@ using System.Windows.Interop;
 using Microsoft.Win32;
 
 [assembly:AssemblyTitle("Ripple Windows (Alpha)")]
-[assembly:AssemblyCompany("Arpan")]
+[assembly:AssemblyCompany("Arpan Pramanik")]
 [assembly:AssemblyVersion("0.0.6.0")]
 [assembly:AssemblyFileVersion("0.0.6.0")]
 [assembly:AssemblyInformationalVersion("0.0.6-alpha")]

@@ -1,6 +1,40 @@
-param([switch]$Test, [switch]$NoMsi, [switch]$TestX86)
+param([switch]$Test, [switch]$NoMsi, [switch]$TestX86, [switch]$SignRelease)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
+
+if ($SignRelease) {
+    if ($Test -or $NoMsi) { throw 'Release builds need both Windows packages.' }
+    $publisher='Arpan Pramanik'
+    $certificates=@(Get-ChildItem Cert:\CurrentUser\My,Cert:\LocalMachine\My -CodeSigningCert |
+        Where-Object {
+            $_.HasPrivateKey -and $_.NotAfter -gt (Get-Date) -and
+            $_.GetNameInfo([Security.Cryptography.X509Certificates.X509NameType]::SimpleName,$false) -ceq $publisher -and
+            $_.Issuer -ne $_.Subject -and $_.Verify()
+        })
+    if ($certificates.Count -ne 1) { throw "Expected one valid code signing certificate for $publisher." }
+    $cert=$certificates[0]
+    $tool=$env:RIPPLE_SIGNTOOL
+    if (!$tool) { $tool=(Get-Command signtool.exe -CommandType Application -ErrorAction Stop).Source }
+    $sdk=Get-AuthenticodeSignature -LiteralPath $tool
+    if ($sdk.Status -ne 'Valid' -or $sdk.SignerCertificate.Subject -notmatch '(^|, )O=Microsoft Corporation(,|$)') {
+        throw 'Expected Microsoft SignTool.'
+    }
+}
+function Complete-WindowsPackage([string]$Path) {
+    if (!$SignRelease) { return }
+    $location=@()
+    if ($cert.PSParentPath -match 'LocalMachine\\My$') { $location=@('/sm') }
+    & $tool sign @location /sha1 $cert.Thumbprint /fd SHA256 /tr 'http://timestamp.digicert.com' /td SHA256 /d 'Ripple Windows' $Path
+    if ($LASTEXITCODE) { throw "Could not sign $Path" }
+    & $tool verify /pa /all /tw $Path
+    if ($LASTEXITCODE) { throw "Could not verify $Path" }
+    $signature=Get-AuthenticodeSignature -LiteralPath $Path
+    if ($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate -or
+        $signature.SignerCertificate.Thumbprint -ne $cert.Thumbprint) {
+        throw "Unexpected publisher or missing timestamp for $Path"
+    }
+}
+
 [void][IO.Directory]::CreateDirectory("$PSScriptRoot\build")
 [void][IO.Directory]::CreateDirectory("$PSScriptRoot\dist")
 $source = [IO.File]::ReadAllText("$PSScriptRoot\ripple.sh")
@@ -48,6 +82,7 @@ if ($Test) {
 Copy-Item -Path 'src\Roboto*' -Destination dist\Mint
 & "$fw\csc.exe" @refs @flags /win32icon:src\RippleWindows.ico /out:dist\Mint\RippleWindows.exe @files
 if ($LASTEXITCODE) { throw 'Compilation failed' }
+Complete-WindowsPackage 'dist\Mint\RippleWindows.exe'
 Compress-Archive -Path dist\Mint\RippleWindows.exe,dist\Mint\Roboto* -DestinationPath dist\RippleWindows-0.0.6-alpha-portable.zip -Force
 if ($NoMsi) { return }
 if (!(Test-Path build\wix\candle.exe)) {
@@ -61,4 +96,5 @@ if (!(Test-Path build\wix\candle.exe)) {
 if ($LASTEXITCODE) { throw 'Installer compile failed' }
 & build\wix\light.exe -nologo -ext WixUIExtension -spdb -out dist\RippleWindows-0.0.6-alpha.msi build\Setup.wixobj
 if ($LASTEXITCODE) { throw 'Installer link failed' }
+Complete-WindowsPackage 'dist\RippleWindows-0.0.6-alpha.msi'
 

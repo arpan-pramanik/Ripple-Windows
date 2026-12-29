@@ -25,6 +25,10 @@ if ($LASTEXITCODE -or !$sha) { throw 'Missing commit.' }
 $dirty=git status --porcelain
 if ($LASTEXITCODE -or $dirty) { throw 'Commit your changes before building.' }
 if ($Draft) {
+    if (!$env:RIPPLE_SIGNTOOL) {
+        $localTool=git config --local --get ripple.signtool
+        if ($localTool) { $env:RIPPLE_SIGNTOOL=$localTool }
+    }
     $remote=gh api "repos/$repo/commits/main" --jq .sha
     if ($LASTEXITCODE -or $remote -ne $sha) { throw 'Push the release commit to main first.' }
     $tags=gh release list --repo $repo --limit 100 --json tagName --jq '.[].tagName'
@@ -46,6 +50,9 @@ Push-Location "$work\source"
 try {
     foreach ($step in 'build.ps1 -Test','build.ps1 -Test -TestX86','tests\Engine.tests.ps1','tests\ripple.tests.ps1','build.ps1') {
         $parts=$step.Split(' ')
+        if ($Draft -and $step -eq 'build.ps1') {
+            $parts+='-SignRelease'
+        }
         & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File @parts
         if ($LASTEXITCODE) { throw "Failed $step" }
     }
