@@ -21,9 +21,9 @@ using Microsoft.Win32;
 
 [assembly:AssemblyTitle("Ripple Windows (Alpha)")]
 [assembly:AssemblyCompany("Arpan")]
-[assembly:AssemblyVersion("0.0.5.0")]
-[assembly:AssemblyFileVersion("0.0.5.0")]
-[assembly:AssemblyInformationalVersion("0.0.5-alpha")]
+[assembly:AssemblyVersion("0.0.6.0")]
+[assembly:AssemblyFileVersion("0.0.6.0")]
+[assembly:AssemblyInformationalVersion("0.0.6-alpha")]
 
 partial class RippleWindows : Window {
     class AppItem {
@@ -67,6 +67,7 @@ partial class RippleWindows : Window {
 #if TEST
             return Tests();
 #else
+            if(args.Length>0 && args[0]=="--apply-update")return ApplyUpdate(args);
             bool elevatedRelaunch = args != null && args.Any(a => a == "--elevated");
             bool first = false;
             int attempts = elevatedRelaunch ? 12 : 1;
@@ -128,7 +129,7 @@ partial class RippleWindows : Window {
         dark=WindowsDark();
         SourceInitialized+=delegate { ((HwndSource)PresentationSource.FromVisual(this)).AddHook(ThemeNotice); };
         Activated+=delegate { FollowTheme(WindowsDark()); };
-        Title="Ripple Windows (Alpha)   •   v0.0.5";
+        Title="Ripple Windows (Alpha)   •   v0.0.6";
         Width=Math.Min(1100,SystemParameters.WorkArea.Width);
         Height=Math.Min(796,SystemParameters.WorkArea.Height);
         MinWidth=Math.Min(816,Width); MinHeight=Math.Min(544,Height);
@@ -138,6 +139,7 @@ partial class RippleWindows : Window {
         UseLayoutRounding=true;
         Background=B(bg);
         Closing += delegate(object s, System.ComponentModel.CancelEventArgs e){
+            if(updating){ e.Cancel=true; return; }
             if(changing) { e.Cancel=true; MessageBox.Show(this,"Wait for Windows to finish. You can minimize Ripple Windows while it works.","Ripple Windows"); return; }
             if(authBusy) authService.Cancel();
         };

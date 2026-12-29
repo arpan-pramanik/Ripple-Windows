@@ -24,7 +24,7 @@ if ($TestX86) {
     if (!$Test) { throw 'Use -TestX86 with -Test' }
     $platform = 'x86'
 }
-$flags = @('/nologo','/target:winexe',"/platform:$platform",'/optimize+','/codepage:65001','/r:System.Xaml.dll','/r:System.Web.Extensions.dll','/r:System.Security.dll',
+$flags = @('/nologo','/target:winexe',"/platform:$platform",'/optimize+','/codepage:65001','/r:System.Xaml.dll','/r:System.Web.Extensions.dll','/r:System.Security.dll','/r:System.IO.Compression.dll',
     '/resource:build\Engine.ps1,engine','/resource:src\Theme.xaml,theme','/win32manifest:src\app.manifest')
 & "$PSScriptRoot\src\Icon.ps1"
 
@@ -42,7 +42,7 @@ if ($Test) {
 Copy-Item -Path 'src\Roboto*' -Destination dist\Mint
 & "$fw\csc.exe" @refs @flags /win32icon:src\RippleWindows.ico /out:dist\Mint\RippleWindows.exe @files
 if ($LASTEXITCODE) { throw 'Compilation failed' }
-Compress-Archive -Path dist\Mint\RippleWindows.exe,dist\Mint\Roboto* -DestinationPath dist\RippleWindows-0.0.5-alpha-portable.zip -Force
+Compress-Archive -Path dist\Mint\RippleWindows.exe,dist\Mint\Roboto* -DestinationPath dist\RippleWindows-0.0.6-alpha-portable.zip -Force
 if ($NoMsi) { return }
 if (!(Test-Path build\wix\candle.exe)) {
     if (!(Test-Path build\wix.zip)) {
@@ -53,6 +53,6 @@ if (!(Test-Path build\wix\candle.exe)) {
 }
 & build\wix\candle.exe -nologo -arch x86 -out build\Setup.wixobj src\Setup.wxs
 if ($LASTEXITCODE) { throw 'Installer compile failed' }
-& build\wix\light.exe -nologo -ext WixUIExtension -spdb -out dist\RippleWindows-0.0.5-alpha.msi build\Setup.wixobj
+& build\wix\light.exe -nologo -ext WixUIExtension -spdb -out dist\RippleWindows-0.0.6-alpha.msi build\Setup.wixobj
 if ($LASTEXITCODE) { throw 'Installer link failed' }
 

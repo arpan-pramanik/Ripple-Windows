@@ -5,6 +5,7 @@
 !/.gitattributes
 !/build.ps1
 !/ripple.sh
+!/.github/workflows/windows.yml
 !/release.ps1
 !/src/*.cs
 !/src/*.ps1

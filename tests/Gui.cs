@@ -31,6 +31,45 @@ partial class RippleWindows {
         var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(b));
         using(var file=File.Create("build/"+id+".png"))png.Save(file);
     }
+    static void TestUpdater(string next) {
+        string folder=Path.GetFullPath(Path.Combine("build","portable-"+Guid.NewGuid().ToString("N")));
+        Directory.CreateDirectory(folder);
+        string exe=Path.Combine(folder,"RippleWindows.exe");
+        string sentinel=Path.Combine(folder,"keep.txt");
+        File.WriteAllText(exe,"old");
+        File.WriteAllText(sentinel,"personal");
+        string expected=Digest(sentinel);
+        using(var data=new MemoryStream()){
+            using(var zip=new System.IO.Compression.ZipArchive(data,System.IO.Compression.ZipArchiveMode.Create,true)){
+                foreach(string item in new[]{"RippleWindows.exe","Roboto-Regular.ttf","Roboto-Medium.ttf","Roboto-LICENSE.txt"})
+                    using(var output=zip.CreateEntry(item).Open()){
+                        var bytes=Encoding.ASCII.GetBytes("personal");
+                        output.Write(bytes,0,bytes.Length);
+                    }
+            }
+            bool rejected=false;
+            data.Position=0;
+            try {ReplacePortable(data,folder,new string('0',64));} catch(InvalidDataException){rejected=true;}
+            Check(rejected && File.ReadAllText(exe)=="old","incorrect payload leaves portable app intact");
+            data.Position=0;
+            ReplacePortable(data,folder,expected);
+            Check(Digest(exe)==expected && File.ReadAllText(sentinel)=="personal","portable install preserves unrelated files");
+            File.WriteAllText(exe,"old");
+            using(var held=new FileStream(exe,FileMode.Open,FileAccess.Read,FileShare.None)){
+                data.Position=0;
+                File.WriteAllText(Path.Combine(folder,"Roboto-Regular.ttf"),"original");
+                bool failed=false;
+                try{ReplacePortable(data,folder,expected);}catch(IOException){failed=true;}
+                Check(failed && File.ReadAllText(Path.Combine(folder,"Roboto-Regular.ttf"))=="original","locked executable rolls back portable files");
+            }
+        }
+        File.WriteAllLines(Path.Combine(folder,"update.txt"),new[]{next,expected,expected,expected,Convert.ToBase64String(new byte[384])});
+        bool invalid=false;
+        try {ReadRecord(folder,next);}catch(InvalidDataException){invalid=true;}
+        Check(invalid,"reject unsigned updates");
+        Check(AssetName("v1.2.3",true)=="RippleWindows-1.2.3-alpha.msi" && AssetName("v1.2.3",false)=="RippleWindows-1.2.3-alpha-portable.zip","choose correct update package");
+    }
+
     static int Tests(){
         File.WriteAllText(@"build\results.txt","");
         var current=typeof(RippleWindows).Assembly.GetName().Version;
@@ -38,6 +77,7 @@ partial class RippleWindows {
         string future="v"+new Version(current.Major,current.Minor,current.Build+1)+"-alpha";
         Check(NewerRelease(tag+"\n"+future+"\nv0.0.1")==future,"highest newer release");
         Check(NewerRelease(tag+"\nv0.0.1\nv999.0.0/evil")==null,"ignore old and malformed tags");
+        TestUpdater(future);
         var w=new RippleWindows();
         w.motion=false;
         string verifier=GoogleAuthService.CreateVerifier();
@@ -81,6 +121,13 @@ partial class RippleWindows {
         Check(w.dark==WindowsDark(),"follows Windows app mode on startup");
         w.FollowTheme(false);
         Check(!Buttons((UIElement)w.Content).Any(x=>AutomationProperties.GetName(x).Contains("colors")),"no manual theme controls");
+        w.available=future;
+        w.RefreshUpdateBar();
+        w.RenderPage("UpdateAvailable");
+        Check(Buttons((UIElement)w.Content).Any(b=>AutomationProperties.GetName(b)=="Update now"),"update banner action");
+        w.busy=true;w.RefreshUpdateBar();
+        Check(!Buttons((UIElement)w.Content).First(b=>AutomationProperties.GetName(b)=="Update now").IsEnabled,"busy blocks updates");
+        w.busy=false;w.available=null;w.Draw("Overview");
         w.RenderPage("Overview");
         w.Click("Appearance");w.RenderPage("Appearance");
         w.Click("Disable Transparency off");

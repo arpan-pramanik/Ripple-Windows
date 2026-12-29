@@ -31,7 +31,7 @@ partial class RippleWindows {
         brand.Children.Add(Gap(word,0,0,10));DockTop(left,Gap(brand,3,24,13));
         var foot=Stack();
         foot.Children.Add(Gap(AccountCard(),0,12,8,8));
-        foot.Children.Add(Gap(Text("Alpha  •  v0.0.5",13,sub),0,3,16));
+        foot.Children.Add(Gap(Text("Alpha  •  v0.0.6",13,sub),0,3,16));
         var web=LinkBtn("arpanpramanik.in",()=>Open("https://arpanpramanik.in"),13,primary);
         web.HorizontalAlignment=HorizontalAlignment.Left;foot.Children.Add(Gap(web,0,0,16));
         Bottom(left,foot);
@@ -90,7 +90,7 @@ partial class RippleWindows {
             case "Activity":Activity(content);break;
         }
         var scroller=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Content=content};
-        main.Children.Add(scroller);root.Children.Add(main);Content=root;
+        main.Children.Add(scroller);root.Children.Add(main);ShowBody(root);
         Enter(content);
         if(consoleBox!=null)consoleBox.ScrollToEnd();
     }
@@ -269,7 +269,7 @@ partial class RippleWindows {
         box.VerticalAlignment=VerticalAlignment.Center;
         box.Margin=new Thickness(24);
         root.Children.Add(new ScrollViewer{Content=box,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
-        Content=root;
+        ShowBody(root);
         Enter(box);
     }
     static SortedSet<string> RemovedApps(){
