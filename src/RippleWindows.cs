@@ -21,9 +21,9 @@ using Microsoft.Win32;
 
 [assembly:AssemblyTitle("Ripple Windows (Alpha)")]
 [assembly:AssemblyCompany("Arpan")]
-[assembly:AssemblyVersion("0.0.4.0")]
-[assembly:AssemblyFileVersion("0.0.4.0")]
-[assembly:AssemblyInformationalVersion("0.0.4-alpha")]
+[assembly:AssemblyVersion("0.0.5.0")]
+[assembly:AssemblyFileVersion("0.0.5.0")]
+[assembly:AssemblyInformationalVersion("0.0.5-alpha")]
 
 partial class RippleWindows : Window {
     class AppItem {
@@ -34,7 +34,7 @@ partial class RippleWindows : Window {
     readonly List<AppItem> apps = new List<AppItem>();
     readonly bool[] hide = new bool[8];
     readonly StringBuilder transcript = new StringBuilder();
-    bool user=true,system=true,prefetch=true,repair=true,tune=true;
+    bool user=true,system=true,prefetch=false,repair=true,tune=true;
     bool busy,scanned,changing,complete,dark,restore,needsScan;
     bool protect=true,blocked,checkpoint;
     bool authBusy;
@@ -83,7 +83,7 @@ partial class RippleWindows : Window {
                 w.account = GoogleAuthService.LoadAccount();
                 w.Loaded += delegate {
                     w.StartReleaseChecks();
-                    if (w.account.IsSignedIn) {
+                    if (w.account.IsSignedIn || w.account.mode=="offline") {
                         w.Draw("Overview");
                         w.Run("scan");
                     } else {
@@ -128,7 +128,7 @@ partial class RippleWindows : Window {
         dark=WindowsDark();
         SourceInitialized+=delegate { ((HwndSource)PresentationSource.FromVisual(this)).AddHook(ThemeNotice); };
         Activated+=delegate { FollowTheme(WindowsDark()); };
-        Title="Ripple Windows (Alpha)   •   v0.0.4";
+        Title="Ripple Windows (Alpha)   •   v0.0.5";
         Width=Math.Min(1100,SystemParameters.WorkArea.Width);
         Height=Math.Min(796,SystemParameters.WorkArea.Height);
         MinWidth=Math.Min(816,Width); MinHeight=Math.Min(544,Height);
@@ -158,7 +158,7 @@ partial class RippleWindows : Window {
     }
     static string[] LogFolderCandidates() {
         return new string[] {
-            @"C:\Wisor\Logs",
+            Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), "Wisor", "Logs"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Wisor", "Logs")
         };
     }
@@ -228,6 +228,14 @@ partial class RippleWindows : Window {
         if (!authBusy) return;
         authService.Cancel();
     }
+    void ContinueOffline() {
+        if(authBusy || changing) return;
+        account=new AccountState{mode="offline"};
+        try { GoogleAuthService.SaveAccount(account); }
+        catch(Exception ex) { Debug.WriteLine(ex.Message); }
+        Draw("Overview");
+        Run("scan");
+    }
     void OpenSignIn() {
         if (changing) return;
         authError = "";
@@ -273,7 +281,11 @@ partial class RippleWindows : Window {
         });
     }
     static int Execute(string plan,Action<string> receive){
-        string exe=Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe");
+        // A 32-bit host on 64-bit Windows still needs the native maintenance tools.
+        string systemDir=Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"Sysnative")
+            : Environment.SystemDirectory;
+        string exe=Path.Combine(systemDir,@"WindowsPowerShell\v1.0\powershell.exe");
         var psi=new ProcessStartInfo(exe,"-NoLogo -NoProfile -NonInteractive -Command \"& ([scriptblock]::Create([Console]::In.ReadToEnd()))\""){
             UseShellExecute=false,WorkingDirectory=Environment.SystemDirectory,CreateNoWindow=true,
             RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8

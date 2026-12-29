@@ -34,7 +34,7 @@ partial class RippleWindows {
     static int Tests(){
         File.WriteAllText(@"build\results.txt","");
         Check(NewerRelease("v0.0.4\nv0.0.6-alpha\nv0.0.5")=="v0.0.6-alpha","highest newer release");
-        Check(NewerRelease("v0.0.4\nv0.0.3\nv9.0.0/evil")==null,"ignore old and malformed tags");
+        Check(NewerRelease("v0.0.5\nv0.0.4\nv9.0.0/evil")==null,"ignore old and malformed tags");
         var w=new RippleWindows();
         w.motion=false;
         string verifier=GoogleAuthService.CreateVerifier();
@@ -48,15 +48,16 @@ partial class RippleWindows {
         w.account=new AccountState();
         w.FollowTheme(false);
         w.Draw("Welcome");
+        w.RenderPage("Welcome",800,480);
         var welcomeButtons=Buttons((UIElement)w.Content).Select(x=>AutomationProperties.GetName(x)).ToList();
-        Check(welcomeButtons.Count==1 && welcomeButtons[0]=="Sign in with Google",
-              "minimal sign-in screen with only Sign in with Google");
-        w.RenderPage("Welcome");
+        Check(welcomeButtons.Contains("Continue offline") && welcomeButtons.Contains("Sign in with Google"),
+              "first launch works without Google setup");
+        w.RenderPage("WelcomeFull");
         w.FollowTheme(true);
         w.RenderPage("WelcomeDark",810,525);
         w.FollowTheme(WindowsDark());
         w.account=new AccountState{mode="offline"};
-        w.Draw("Overview");
+        w.Draw("Overview");w.RenderPage("Compact",800,480);
         Check(Buttons((UIElement)w.Content).Any(x=>AutomationProperties.GetName(x)=="Sign in"),"offline sidebar sign-in button");
         int code=Execute(w.Plan("scan"),w.Receive);
         File.WriteAllText(@"build\scan.log",w.transcript.ToString());
@@ -67,9 +68,8 @@ partial class RippleWindows {
               logContent.Contains("Outcome      : Scan complete") &&
               System.Text.RegularExpressions.Regex.IsMatch(logContent,@"\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}\] \[(STAGE|INFO)\]"),
               "log has header, timestamps, and completion footer");
-        Check(w.logPath.StartsWith(@"C:\Wisor\Logs\",StringComparison.OrdinalIgnoreCase) ||
-              w.logPath.IndexOf(@"\Wisor\Logs\",StringComparison.OrdinalIgnoreCase)>=0,
-              "log saved in C:\\Wisor\\Logs or fallback");
+        Check(LogFolderCandidates().Contains(Path.GetDirectoryName(w.logPath),StringComparer.OrdinalIgnoreCase),
+              "log saved on Windows drive or fallback");
         string testLogToClean=w.logPath;
         w.Finish(code);
         Check(w.scanned&&w.windowsBuild>=10240,"received scan and Windows build");
@@ -84,6 +84,9 @@ partial class RippleWindows {
         Check(w.hide[0]&&w.Plan("apply").Contains("\"visuals\":[1]"),"appearance switch changes plan");
         w.Click("Apps");w.RenderPage("Apps");
         w.Click("Cleanup");w.RenderPage("Cleanup");
+        Check(!w.prefetch,"keep launch cache by default");
+        w.Click("Prefetch traces off");
+        Check(w.prefetch,"prefetch opt in");
         w.Click("Prefetch traces on");
         Check(!w.prefetch,"prefetch opt out");
         w.Click("Windows");w.RenderPage("Windows");
@@ -106,7 +109,7 @@ partial class RippleWindows {
               Buttons((UIElement)w.Content).Any(x=>AutomationProperties.GetName(x)=="Open log folder"),
               "activity page exposes log file and folder");
         w.account=new AccountState{mode="google",name="Arpan",email="arpan@example.com"};
-        w.Draw("Overview");
+        w.Draw("Overview");w.RenderPage("Compact",800,480);
         Check(Buttons((UIElement)w.Content).Any(x=>AutomationProperties.GetName(x)=="Sign out"),"signed-in sidebar sign-out button");
         w.RenderPage("SignedIn");
         w.account=new AccountState{mode="offline"};

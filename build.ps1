@@ -1,4 +1,4 @@
-param([switch]$Test, [switch]$NoMsi)
+param([switch]$Test, [switch]$NoMsi, [switch]$TestX86)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 [void][IO.Directory]::CreateDirectory("$PSScriptRoot\build")
@@ -17,9 +17,14 @@ $engine = (Extract-Block 'function Test-PlainDirectory' 'function Confirm-AppRem
           [IO.File]::ReadAllText("$PSScriptRoot\src\Engine.ps1")
 $null = [scriptblock]::Create($engine)
 [IO.File]::WriteAllText("$PSScriptRoot\build\Engine.ps1",$engine)
-$fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+$fw = "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319"
 $refs = @('PresentationFramework','PresentationCore','WindowsBase') | ForEach-Object { "/r:$fw\WPF\$_.dll" }
-$flags = @('/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001','/r:System.Xaml.dll','/r:System.Web.Extensions.dll','/r:System.Security.dll',
+$platform = 'anycpu'
+if ($TestX86) {
+    if (!$Test) { throw 'Use -TestX86 with -Test' }
+    $platform = 'x86'
+}
+$flags = @('/nologo','/target:winexe',"/platform:$platform",'/optimize+','/codepage:65001','/r:System.Xaml.dll','/r:System.Web.Extensions.dll','/r:System.Security.dll',
     '/resource:build\Engine.ps1,engine','/resource:src\Theme.xaml,theme','/win32manifest:src\app.manifest')
 & "$PSScriptRoot\src\Icon.ps1"
 
@@ -37,7 +42,7 @@ if ($Test) {
 Copy-Item -Path 'src\Roboto*' -Destination dist\Mint
 & "$fw\csc.exe" @refs @flags /win32icon:src\RippleWindows.ico /out:dist\Mint\RippleWindows.exe @files
 if ($LASTEXITCODE) { throw 'Compilation failed' }
-Compress-Archive -Path dist\Mint\RippleWindows.exe,dist\Mint\Roboto* -DestinationPath dist\RippleWindows-0.0.4-alpha-portable.zip -Force
+Compress-Archive -Path dist\Mint\RippleWindows.exe,dist\Mint\Roboto* -DestinationPath dist\RippleWindows-0.0.5-alpha-portable.zip -Force
 if ($NoMsi) { return }
 if (!(Test-Path build\wix\candle.exe)) {
     if (!(Test-Path build\wix.zip)) {
@@ -46,8 +51,8 @@ if (!(Test-Path build\wix\candle.exe)) {
     if ((Get-FileHash build\wix.zip).Hash -ne '6AC824E1642D6F7277D0ED7EA09411A508F6116BA6FAE0AA5F2C7DAA2FF43D31') { throw 'WiX archive mismatch' }
     Expand-Archive build\wix.zip build\wix
 }
-& build\wix\candle.exe -nologo -arch x64 -out build\Setup.wixobj src\Setup.wxs
+& build\wix\candle.exe -nologo -arch x86 -out build\Setup.wixobj src\Setup.wxs
 if ($LASTEXITCODE) { throw 'Installer compile failed' }
-& build\wix\light.exe -nologo -ext WixUIExtension -spdb -out dist\RippleWindows-0.0.4-alpha.msi build\Setup.wixobj
+& build\wix\light.exe -nologo -ext WixUIExtension -spdb -out dist\RippleWindows-0.0.5-alpha.msi build\Setup.wixobj
 if ($LASTEXITCODE) { throw 'Installer link failed' }
 

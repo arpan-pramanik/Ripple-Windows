@@ -1,9 +1,12 @@
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-<Product Id="*" Name="Ripple Windows (Alpha)" Language="1033" Version="0.0.4" Manufacturer="Arpan" UpgradeCode="928C781A-E511-45BB-85EE-EB26547DE773">
+<Product Id="*" Name="Ripple Windows (Alpha)" Language="1033" Version="0.0.5" Manufacturer="Arpan" UpgradeCode="928C781A-E511-45BB-85EE-EB26547DE773">
  <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited"/>
  <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Ripple Windows is already installed."/>
  <MediaTemplate EmbedCab="yes"/>
- <Condition Message="Ripple Windows requires 64-bit Windows 10 or Windows 11.">Installed OR (VersionNT64)</Condition>
+ <Property Id="WINDOWSBUILD">
+  <RegistrySearch Id="WindowsBuild" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion" Name="CurrentBuildNumber" Type="raw"/>
+ </Property>
+ <Condition Message="Ripple Windows requires Windows 10 or Windows 11.">Installed OR (WINDOWSBUILD AND WINDOWSBUILD &gt;= 10240)</Condition>
  <Icon Id="RippleWindows.exe" SourceFile="src\RippleWindows.ico"/>
  <Property Id="ARPPRODUCTICON" Value="RippleWindows.exe"/>
  <Property Id="ARPURLINFOABOUT" Value="https://arpanpramanik.in"/>
@@ -11,7 +14,7 @@
   <Directory Id="LocalAppDataFolder">
    
     <Directory Id="INSTALLDIR" Name="Ripple Windows Alpha">
-     <Component Id="DesktopApp" Guid="E6EE458D-B024-4E37-9999-85358323BEA3" Win64="yes">
+     <Component Id="DesktopApp" Guid="C1906E25-72AA-475A-9E88-6F5960B47E44" Win64="no">
       <File Id="Program" Source="dist\Mint\RippleWindows.exe"/>
       <File Source="dist\Mint\Roboto-Regular.ttf" DefaultLanguage="0"/>
       <File Source="dist\Mint\Roboto-Medium.ttf" DefaultLanguage="0"/>
