@@ -31,7 +31,7 @@ partial class RippleWindows {
         brand.Children.Add(Gap(word,0,0,10));DockTop(left,Gap(brand,3,24,13));
         var foot=Stack();
         foot.Children.Add(Gap(AccountCard(),0,12,8,8));
-        foot.Children.Add(Gap(Text("Alpha  •  v0.0.4",13,sub),0,3,16));
+        foot.Children.Add(Gap(Text("Alpha  •  v0.0.5",13,sub),0,3,16));
         var web=LinkBtn("arpanpramanik.in",()=>Open("https://arpanpramanik.in"),13,primary);
         web.HorizontalAlignment=HorizontalAlignment.Left;foot.Children.Add(Gap(web,0,0,16));
         Bottom(left,foot);
@@ -44,7 +44,8 @@ partial class RippleWindows {
             b.IsEnabled=!changing||dest=="Activity";
             nav.Children.Add(Gap(b,0,4));
         }
-        left.Children.Add(nav);root.Children.Add(left);
+        left.Children.Add(new ScrollViewer{Content=nav,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
+        root.Children.Add(left);
         var main=new DockPanel{Margin=new Thickness(24,21,30,25)};
         var top=new DockPanel();
         var reload=Tool("Scan again","\uE72C",()=>Run("scan"));reload.IsEnabled=!busy;Right(top,reload);
@@ -252,26 +253,29 @@ partial class RippleWindows {
             var google=Btn("Sign in with Google",()=>StartSignIn(),"\uE77B",true);
             google.HorizontalAlignment=HorizontalAlignment.Center;google.MinWidth=240;google.Height=48;
             card.Children.Add(google);
+            var offline=LinkBtn("Continue offline",ContinueOffline,14,primary);
+            offline.HorizontalAlignment=HorizontalAlignment.Center;
+            card.Children.Add(Gap(offline,10,0));
             if(authError!=""){
                 var err=Text(authError,13,warn,true);err.TextAlignment=TextAlignment.Center;err.MaxWidth=360;err.HorizontalAlignment=HorizontalAlignment.Center;
                 card.Children.Add(Gap(err,16,0));
             }
         }
-        var logNote=Text("Logs are saved to C:\\Wisor\\Logs",12,sub);logNote.TextAlignment=TextAlignment.Center;logNote.HorizontalAlignment=HorizontalAlignment.Center;
+        var logNote=Text("Default log folder is "+LogFolderCandidates()[0],12,sub);logNote.TextAlignment=TextAlignment.Center;logNote.HorizontalAlignment=HorizontalAlignment.Center;
         card.Children.Add(Gap(logNote,22,0));
         var box=Box(surface,30,card,56,42);
         box.MaxWidth=460;
         box.HorizontalAlignment=HorizontalAlignment.Center;
         box.VerticalAlignment=VerticalAlignment.Center;
         box.Margin=new Thickness(24);
-        root.Children.Add(box);
+        root.Children.Add(new ScrollViewer{Content=box,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
         Content=root;
         Enter(box);
     }
     static SortedSet<string> RemovedApps(){
         var names=new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         var folders=new List<string>{
-            @"C:\Wisor\Logs",
+            LogFolderCandidates()[0],
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Wisor","Logs"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Wisor")
         };

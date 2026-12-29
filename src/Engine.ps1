@@ -24,7 +24,7 @@ function Write-LogFile($line) {
 }
 function Resolve-LogDirectory {
     $candidates = @(
-        @{ Path = 'C:\Wisor\Logs'; IsFallback = $false },
+        @{ Path = (Join-Path ([IO.Path]::GetPathRoot($win)) 'Wisor\Logs'); IsFallback = $false },
         @{ Path = "$local\Wisor\Logs"; IsFallback = $true }
     )
     foreach ($candidate in $candidates) {
@@ -37,7 +37,7 @@ function Resolve-LogDirectory {
             [IO.File]::Delete($probe)
             $script:logDir = $dir
             if ($candidate.IsFallback) {
-                $script:logFallbackNote = 'C:\Wisor\Logs could not be written; using fallback log folder.'
+                $script:logFallbackNote = 'The primary log folder could not be written; using fallback log folder.'
             }
             return $dir
         } catch {}
@@ -56,7 +56,7 @@ function Initialize-RunLog($mode, $plan) {
         $accountLabel = if ($plan -and $plan.account) { ([string]$plan.account).Replace("`r",' ').Replace("`n",' ') } else { 'Offline mode' }
         $header = @(
             '============================================================',
-            'Ripple Windows (Alpha) v0.0.4 - Run Log',
+            'Ripple Windows (Alpha) v0.0.5 - Run Log',
             "Started      : $($script:startedAt.ToString('yyyy-MM-dd HH:mm:ss zzz', [Globalization.CultureInfo]::InvariantCulture))",
             "Run ID       : $runId",
             "Mode         : $mode",
@@ -297,9 +297,9 @@ try {
     if ($plan.mode -notin @('scan','apply','restore','checkpoint')) { throw 'Invalid operation.' }
     $Preview = $plan.mode -eq 'scan'
     $Undo = $plan.mode -eq 'restore'
-    if ($build -lt 10240 -or ![Environment]::Is64BitProcess -or
+    if ($build -lt 10240 -or ([Environment]::Is64BitOperatingSystem -and ![Environment]::Is64BitProcess) -or
         !(Test-PlainDirectory $local) -or $local -ne ([Environment]::GetFolderPath('UserProfile') + '\AppData\Local')) {
-        throw 'Ripple Windows needs 64-bit Windows 10 or 11 and a local, non-redirected AppData folder.'
+        throw 'Ripple Windows needs Windows 10 or 11 with native PowerShell and a local, non-redirected AppData folder.'
     }
     $logFile = Initialize-RunLog $plan.mode $plan
     if ($logFile) {

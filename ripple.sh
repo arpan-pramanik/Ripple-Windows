@@ -8,6 +8,7 @@
 # alone because turning off snapshot storage can delete the user's snapshots.
 set -euo pipefail
 options=''
+keep_prefetch=true
 gold='' cyan='' muted='' reset=''
 if [[ -t 1 && -z ${NO_COLOR:-} && ${TERM:-} != dumb ]]; then
   gold=$'\e[1;93m' cyan=$'\e[1;96m' muted=$'\e[90m' reset=$'\e[0m'
@@ -37,14 +38,15 @@ printf '%s       ︽ %sby Arpan  ·  arpanpramanik.in%s\n\n' "$gold" "$muted" "$
 for arg in "$@"; do
   case "$arg" in
     --preview) options+=' -Preview' ;;
-    --keep-prefetch) options+=' -KeepPrefetch' ;;
+    --keep-prefetch) keep_prefetch=true ;;
+    --clear-prefetch) keep_prefetch=false ;;
     --keep-apps) options+=' -KeepApps' ;;
     --undo-settings) options+=' -Undo' ;;
     --plain) dashboard=false; options+=' -Transcript' ;;
     -h|--help)
       banner
       cat <<'HELP'
-bash ripple.sh [--preview] [--keep-apps] [--keep-prefetch] [--plain]
+bash ripple.sh [--preview] [--keep-apps] [--clear-prefetch] [--plain]
 bash ripple.sh --undo-settings [--preview]
 
 Enter a number to switch a visual feature between KEEP and OFF.
@@ -65,6 +67,7 @@ HELP
     *) printf 'Unknown option: %s. Try --help.\n' "$arg" >&2; exit 64 ;;
   esac
 done
+if $keep_prefetch; then options+=' -KeepPrefetch'; fi
 if $dashboard; then options+=" -Dashboard -Rows $rows -Cols $cols"; else banner; fi
 
 # Use Windows PowerShell 5.1 for the inbox Appx and DeliveryOptimization modules.
@@ -754,8 +757,8 @@ function Finish-Panel {
 
 # Main
 try {
-    if ($build -lt 10240 -or ![Environment]::Is64BitProcess -or $PSVersionTable.PSVersion -lt [version]'5.1') {
-        throw 'Requires 64-bit Windows 10 or 11 with Windows PowerShell 5.1.'
+    if ($build -lt 10240 -or ([Environment]::Is64BitOperatingSystem -and ![Environment]::Is64BitProcess) -or $PSVersionTable.PSVersion -lt [version]'5.1') {
+        throw 'Requires Windows 10 or 11 with native Windows PowerShell 5.1.'
     }
     if (!(Test-PlainDirectory $local) -or $local -ne ([Environment]::GetFolderPath('UserProfile') + '\AppData\Local')) {
         throw 'Local AppData is redirected or unavailable. Stopping for safety.'
