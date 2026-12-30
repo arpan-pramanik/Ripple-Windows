@@ -47,69 +47,64 @@ partial class RippleWindows {
         var root=new DockPanel{Background=B(bg)};
         // Persistent rail layout: icon center is always at x=32px in both collapsed (64px) and expanded (224px) states.
         var leftInner=new DockPanel{Width=224,HorizontalAlignment=HorizontalAlignment.Left};
-        // Top header: toggle button stays pinned at x=18 (center 32); wordmark fades without shifting the logo.
-        var railTop=Stack();
-        railTop.Margin=new Thickness(0,6,0,2);
+        // Line up the brand and menu with the page title.
+        var railTop=new Grid{Height=40,Margin=new Thickness(0,16,0,6)};
+        var brand=Stack(true);
+        brand.HorizontalAlignment=HorizontalAlignment.Left;
+        brand.Margin=new Thickness(18,0,0,0);
+        var logo=Mark(false);logo.Width=28;logo.Height=28;
+        brand.Children.Add(logo);
+        var wordText=Text("Ripple Windows",15,ink,true);
+        wordText.TextWrapping=TextWrapping.NoWrap;
+        brand.Children.Add(Gap(wordText,0,0,8));
+        railWordmark=brand;
+        railTop.Children.Add(brand);
         var toggle=Tool(railCollapsed?"Expand menu":"Collapse menu","\uE700",ToggleRail);
-        toggle.Width=28;toggle.Height=28;
+        toggle.Width=32;toggle.Height=32;
         toggle.HorizontalAlignment=HorizontalAlignment.Left;
-        toggle.Margin=new Thickness(18,0,0,1);
+        toggle.Margin=new Thickness(16,0,0,0);
+        toggle.RenderTransform=new TranslateTransform();
         railToggleBtn=toggle;
         railTop.Children.Add(toggle);
-        var brandGrid=new Grid{Height=26,Margin=new Thickness(0,0,0,3)};
-        var logo=Mark(false);logo.Width=24;logo.Height=24;
-        logo.HorizontalAlignment=HorizontalAlignment.Left;
-        logo.VerticalAlignment=VerticalAlignment.Center;
-        logo.Margin=new Thickness(20,0,0,0);
-        brandGrid.Children.Add(logo);
-        var word=Stack(true);
-        word.HorizontalAlignment=HorizontalAlignment.Left;
-        word.VerticalAlignment=VerticalAlignment.Center;
-        word.Margin=new Thickness(52,0,0,0);
-        var wordText=Text("Ripple Windows",14,ink,true);
-        wordText.TextWrapping=TextWrapping.NoWrap;
-        word.Children.Add(wordText);
-        railWordmark=word;
-        brandGrid.Children.Add(word);
-        railTop.Children.Add(brandGrid);
         DockTop(leftInner,railTop);
         // Pinned footer: collapsed icon button and expanded card share bottom slot and crossfade without clipping.
-        var footHost=new Grid{Margin=new Thickness(0,2,0,6)};
+        var footHost=new Grid{Margin=new Thickness(0,12,0,12)};
         string accTip=account.IsSignedIn?(account.DisplayName+" ("+account.email+")"):"Offline mode. Click to sign in.";
         var accIconBtn=Tool(accTip,"\uE77B",()=>{ if(account.IsSignedIn) SignOut(); else OpenSignIn(); },account.IsSignedIn);
-        accIconBtn.Width=28;accIconBtn.Height=28;
+        accIconBtn.Width=32;accIconBtn.Height=32;
         accIconBtn.HorizontalAlignment=HorizontalAlignment.Left;
         accIconBtn.VerticalAlignment=VerticalAlignment.Bottom;
-        accIconBtn.Margin=new Thickness(18,0,0,0);
+        accIconBtn.Margin=new Thickness(16,0,0,0);
         accIconBtn.IsEnabled=!changing;
         railFootCollapsed=accIconBtn;
         footHost.Children.Add(accIconBtn);
         var footExp=Stack();
-        footExp.Margin=new Thickness(18,0,18,0);
-        footExp.Children.Add(Gap(AccountCard(false),0,6,0,0));
-        footExp.Children.Add(LinkBtn("Terms and conditions",ShowTerms,12,sub));
-        var meta=new DockPanel();
+        footExp.Margin=new Thickness(16,0,16,0);
+        footExp.Children.Add(Gap(AccountCard(false),0,8));
+        footExp.Children.Add(Gap(LinkBtn("Terms and conditions",ShowTerms,12,sub),0,2,4));
+        var meta=new DockPanel{Margin=new Thickness(4,0,4,0)};
         var web=LinkBtn("arpanpramanik.in",()=>Open("https://arpanpramanik.in"),12,primary);
         Right(meta,web);
-        meta.Children.Add(Text("v1.0.3",11,sub));
+        meta.Children.Add(Text("v1.0.4",11,sub));
         footExp.Children.Add(meta);
         railFootExpanded=footExp;
         footHost.Children.Add(footExp);
         Bottom(leftInner,footHost);
-        // Navigation sections with fixed-height slots so items never jump vertically.
+        // Keep group spacing independent of how tall the rows are.
         var nav=Stack();nav.VerticalAlignment=VerticalAlignment.Top;
+        const int headingHeight=22,sectionGap=8;
         Button selectedPage=null;
         int[] order={0,2,3,1,7,4,8,12,13,9,10,11,5,6};
         foreach(int i in order) {
             if(i==0 || i==8 || i==5){
                 string sectionTitle=i==0?"OPTIMIZE":i==8?"TOOLS":"SYSTEM";
-                var secGrid=new Grid{Height=14,Margin=new Thickness(0,0,0,1)};
+                var secGrid=new Grid{Height=headingHeight,Margin=new Thickness(0,i==0?0:sectionGap,0,0)};
                 var div=new Border{Background=B(outlineVariant),Height=1,Width=22,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(21,0,0,0)};
-                var hdr=Text(sectionTitle,9.5,sub,true);
+                var hdr=Text(sectionTitle,11,sub,true);
                 hdr.TextWrapping=TextWrapping.NoWrap;
                 hdr.HorizontalAlignment=HorizontalAlignment.Left;
                 hdr.VerticalAlignment=VerticalAlignment.Center;
-                hdr.Margin=new Thickness(18,0,0,0);
+                hdr.Margin=new Thickness(20,0,0,0);
                 secGrid.Children.Add(div);
                 secGrid.Children.Add(hdr);
                 railDividers.Add(div);
@@ -118,18 +113,18 @@ partial class RippleWindows {
             }
             string dest=navNames[i]; bool active=dest==page;
             string fg=active?onTone:sub;
-            var rowGrid=new Grid{Height=28,Width=188};
+            var rowGrid=new Grid{Width=192};
             var iconSlot=RailIcon(dest,fg,active,reason==DrawReason.Navigate&&prevPage!=name);
-            iconSlot.Width=15;iconSlot.Height=15;
+            iconSlot.Width=18;iconSlot.Height=18;
             iconSlot.HorizontalAlignment=HorizontalAlignment.Left;
             iconSlot.VerticalAlignment=VerticalAlignment.Center;
-            iconSlot.Margin=new Thickness(6.5,0,0,0);
+            iconSlot.Margin=new Thickness(7,0,0,0);
             rowGrid.Children.Add(iconSlot);
-            var lbl=Text(dest,13,fg,active);
+            var lbl=Text(dest,14,fg,active);
             lbl.TextWrapping=TextWrapping.NoWrap;
             lbl.HorizontalAlignment=HorizontalAlignment.Left;
             lbl.VerticalAlignment=VerticalAlignment.Center;
-            lbl.Margin=new Thickness(34,0,0,0);
+            lbl.Margin=new Thickness(38,0,0,0);
             railLabels.Add(lbl);
             rowGrid.Children.Add(lbl);
             var b=new Button{
@@ -137,9 +132,9 @@ partial class RippleWindows {
                 Content=rowGrid,Background=B(active?tone:"Transparent"),Foreground=B(fg),
                 HorizontalAlignment=HorizontalAlignment.Left,
                 HorizontalContentAlignment=HorizontalAlignment.Left,
-                Padding=new Thickness(0),Width=railCollapsed?28:188,Height=28,
-                Margin=new Thickness(18,0,0,0),
-                Tag=new CornerRadius(14),ToolTip=dest
+                Padding=new Thickness(0),Width=railCollapsed?32:192,Height=30,
+                Margin=new Thickness(16,1,0,1),
+                Tag=new CornerRadius(20),ToolTip=dest
             };
             AutomationProperties.SetName(b,dest);
             b.Click+=delegate{Draw(dest);};
@@ -148,7 +143,17 @@ partial class RippleWindows {
             railNavButtons.Add(b);
             nav.Children.Add(b);
         }
-        railScroller=new ScrollViewer{Content=nav,VerticalScrollBarVisibility=railCollapsed?ScrollBarVisibility.Hidden:ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+        railScroller=new ScrollViewer{
+            Template=(ControlTemplate)Application.Current.Resources["PageScroll"],Content=nav,
+            VerticalScrollBarVisibility=railCollapsed?ScrollBarVisibility.Hidden:ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled
+        };
+        int headings=railHeaders.Count*headingHeight+(railHeaders.Count-1)*sectionGap;
+        railScroller.SizeChanged+=(sender,e)=>{
+            if(!e.HeightChanged || sender!=railScroller)return;
+            double height=Math.Floor((e.NewSize.Height-headings)/order.Length)-2;
+            foreach(var button in railNavButtons)button.Height=Math.Max(28,Math.Min(40,height));
+        };
         leftInner.Children.Add(railScroller);
         if(selectedPage!=null)selectedPage.Loaded+=delegate{selectedPage.BringIntoView();};
         double targetRailW=railCollapsed?64:224;

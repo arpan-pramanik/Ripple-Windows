@@ -85,7 +85,7 @@ partial class RippleWindows {
     };
     FrameworkElement RailIcon(string name,string color,bool active,bool animate){
         var frame=new System.Windows.Controls.Grid();
-        var line=Glyph(name,15,color);
+        var line=Glyph(name,18,color);
         frame.Children.Add(line);
         if(!active)return frame;
         Geometry shape;

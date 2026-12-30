@@ -293,6 +293,28 @@ partial class RippleWindows {
                 Check(caption==ColorRef(B(app.bg)),night?"dark window caption matches page":"light window caption matches page");
             }
         }
+        app.account=new AccountState{mode="offline",terms=TermsRevision};
+        app.Draw("Overview");
+        app.RenderPage("Sidebar",1080,740);
+        var rows=app.railNavButtons;
+        var scroller=app.railScroller;
+        double regular=rows[0].ActualHeight;
+        Check(regular>=30 && scroller.ScrollableHeight<1,"sidebar fits at normal window height");
+        for(int i=1;i<rows.Count;i++){
+            double gap=rows[i].TranslatePoint(new Point(),scroller).Y-
+                rows[i-1].TranslatePoint(new Point(0,rows[i-1].ActualHeight),scroller).Y;
+            Check(i==6 || i==12 ? gap>=30 : Math.Abs(gap-2)<1,"sidebar gap before "+rows[i].ToolTip);
+        }
+        app.RenderPage("SidebarTall",1400,980);
+        Check(rows[0].ActualHeight>regular && rows[0].ActualHeight<=40,"tall windows give the sidebar more room");
+        app.RenderPage("SidebarLaptop",1080,695);
+        Check(scroller.ScrollableHeight<1,"sidebar fits a laptop window");
+        app.RenderPage("SidebarShort",800,480);
+        scroller.ScrollToEnd();
+        ((FrameworkElement)app.Content).UpdateLayout();
+        var last=rows.Last();
+        Check(scroller.VerticalOffset>0 && last.TranslatePoint(new Point(0,last.ActualHeight),scroller).Y<=scroller.ActualHeight+1,
+            "last sidebar item can scroll above the footer");
         var log=new StringBuilder();
         foreach(string name in new[]{"Overview","Tune","Get apps","Activity","Profiles"}){
             var watch=System.Diagnostics.Stopwatch.StartNew();
@@ -405,9 +427,9 @@ partial class RippleWindows {
         w.railCollapsed=true;w.railPinned=true;
         w.Draw("Overview");w.RenderPage("CompactRail",800,480);
         var keptMain=w.mainColumn;
-        Check(w.railBorder.Width==64 && w.railNavButtons.All(b=>b.Width==28) && w.railFootCollapsed.Visibility==Visibility.Visible,"collapsed rail geometry and icons aligned");
+        Check(w.railBorder.Width==64 && w.railNavButtons.All(b=>b.Width==32) && w.railFootCollapsed.Visibility==Visibility.Visible,"collapsed rail geometry and icons aligned");
         w.ToggleRail();
-        Check(ReferenceEquals(w.mainColumn,keptMain) && w.railBorder.Width==224 && w.railNavButtons.All(b=>b.Width==188) && w.railFootExpanded.Visibility==Visibility.Visible,"rail expands in place without rebuilding page");
+        Check(ReferenceEquals(w.mainColumn,keptMain) && w.railBorder.Width==224 && w.railNavButtons.All(b=>b.Width==192) && w.railFootExpanded.Visibility==Visibility.Visible,"rail expands in place without rebuilding page");
         w.railPinned=false;
         w.Draw("Overview");w.RenderPage("Compact",800,480);
         var compactAdmin=Buttons((UIElement)w.Content).First(x=>AutomationProperties.GetName(x)=="Allow admin access");

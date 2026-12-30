@@ -70,10 +70,14 @@ partial class RippleWindows {
         bool useAnim = animate && motion;
         int gen = ++railAnimGen;
         double targetW = railCollapsed ? 64 : 224;
-        double targetBtnW = railCollapsed ? 28 : 188;
+        double targetBtnW = railCollapsed ? 32 : 192;
         int dur = 200;
 
         if(railToggleBtn != null){
+            var offset=(TranslateTransform)railToggleBtn.RenderTransform;
+            double x=targetW-64;
+            if(useAnim)AnimateDouble(offset,offset,TranslateTransform.XProperty,x,dur,SpatialEase);
+            else { offset.BeginAnimation(TranslateTransform.XProperty,null); offset.X=x; }
             string tip = railCollapsed ? "Expand menu" : "Collapse menu";
             railToggleBtn.ToolTip = tip;
             System.Windows.Automation.AutomationProperties.SetName(railToggleBtn, tip);

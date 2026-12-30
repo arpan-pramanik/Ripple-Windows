@@ -84,7 +84,7 @@ Copy-Item -Path 'src\Roboto*' -Destination dist\Mint
 & "$fw\csc.exe" @refs @flags /win32icon:src\RippleWindows.ico /out:dist\Mint\RippleWindows.exe @files
 if ($LASTEXITCODE) { throw 'Compilation failed' }
 Complete-WindowsPackage 'dist\Mint\RippleWindows.exe'
-Compress-Archive -Path dist\Mint\RippleWindows.exe,dist\Mint\Roboto* -DestinationPath dist\RippleWindows-1.0.3-portable.zip -Force
+Compress-Archive -Path dist\Mint\RippleWindows.exe,dist\Mint\Roboto* -DestinationPath dist\RippleWindows-1.0.4-portable.zip -Force
 if ($NoMsi) { return }
 if (!(Test-Path build\wix\candle.exe)) {
     if (!(Test-Path build\wix.zip)) {
@@ -95,7 +95,7 @@ if (!(Test-Path build\wix\candle.exe)) {
 }
 & build\wix\candle.exe -nologo -arch x86 -out build\Setup.wixobj src\Setup.wxs
 if ($LASTEXITCODE) { throw 'Installer compile failed' }
-& build\wix\light.exe -nologo -ext WixUIExtension -spdb -out dist\RippleWindows-1.0.3.msi build\Setup.wixobj
+& build\wix\light.exe -nologo -ext WixUIExtension -spdb -out dist\RippleWindows-1.0.4.msi build\Setup.wixobj
 if ($LASTEXITCODE) { throw 'Installer link failed' }
-Complete-WindowsPackage 'dist\RippleWindows-1.0.3.msi'
+Complete-WindowsPackage 'dist\RippleWindows-1.0.4.msi'
 
