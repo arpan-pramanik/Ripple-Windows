@@ -1,121 +1,107 @@
 <div align="center">
 
+<img src="assets/ripple.png" width="88" height="88" alt="Ripple Windows logo">
+
 # Ripple Windows
 
-A Windows debloater toolkit by [Arpan](https://arpanpramanik.in)
+**Choose what stays on your Windows PC.**
 
-**[Download Ripple](https://github.com/arpan-pramanik/Ripple-Windows/releases)** &nbsp; · &nbsp; [Build it yourself](#build-it-yourself)
+Remove apps you never open, clear caches and tune Windows 10 or 11.<br>
+See what will change before you apply it.
+
+**[Download for Windows](https://github.com/arpan-pramanik/Ripple-Windows/releases/latest)** &nbsp; · &nbsp; [How to install](#how-to-install) &nbsp; · &nbsp; [Technical stuff](#technical-stuff) &nbsp; · &nbsp; [Why this was made](#why-this-was-made)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/alternatives-dark.png">
+  <img src="assets/alternatives.png" width="960" alt="Ripple’s Alternatives page showing open source replacements for Windows apps, including VLC for Media Player">
+</picture>
 
 </div>
 
----
+### What can I do with Ripple?
 
-I started Ripple for an old PC with 8 GB of RAM and a hard drive. I wanted to see what was taking up space, remove the Windows apps I never opened, and keep the bits of Windows I actually liked.
+- **Clean up a PC.** Scan for temporary files and unused apps. Keep the apps you want, skip individual caches and review the list before anything goes.
+- **Find a replacement.** Search 80 open source options by the app you use today. Try VLC for Media Player or LibreOffice for Office. Installing a replacement leaves the original in place.
+- **Keep the parts of Windows you like.** Turn off transparency, keep animations, or leave both alone. Save your picks in a profile for the next PC.
+- **Repair Windows.** Run the built-in repair tools separately from cleanup. You decide what to remove after restarting.
 
-Ripple puts those choices on one screen before you apply them. The first scan leaves your settings and apps alone.
+## How to install
 
-## Pick a download
+Open the [latest release](https://github.com/arpan-pramanik/Ripple-Windows/releases/latest) and pick one file under **Assets**.
 
-| If you want to... | Grab this |
+| Download | What to do |
 | --- | --- |
-| Keep Ripple in your Start menu | **Installer** · Run the `.msi` file. |
-| Try it without installing | **Portable** · Extract the whole `.zip` and open `RippleWindows.exe`. Keep the fonts beside it. |
+| **Installer** · `.msi` | Run the installer, then open **Ripple Windows** from Start. |
+| **Portable** · `-portable.zip` | Extract the whole folder and open `RippleWindows.exe`. Keep the fonts beside it. |
 
-Both builds are in [Releases](https://github.com/arpan-pramanik/Ripple-Windows/releases). Choose the installer or the portable ZIP. Ripple uses `update.txt` to verify downloads.
+Ripple handles `update.txt` itself. If you’re using a version older than **1.0.0**, download your preferred build manually once. From **1.0.0** onward, use **Update now** in the app.
 
-## Repair or clean up?
+### Your first run
 
-If Windows is acting up, choose **Repair Windows** on the overview. Save your work and keep the PC plugged in. Ripple runs DISM first, then System File Checker. After both finish successfully, a 60-second countdown starts. Pick **Restart later** if you need more time.
+1. Read and accept the terms. For a local session, open **Settings → Continue offline**. Google sign-in needs a Google desktop client configured on the PC.
+2. Windows asks for admin access for system cleanup, repairs and restore points. You can decline and still run a scan. Choose **Allow admin access** later if you need it.
+3. Check the selected apps under **Apps**. Ripple can miss signs that you’ve used one. Choose the caches to clear under **Cleanup**. I’d leave **Prefetch** alone, especially on a hard drive.
+4. Open **Review changes**, read through the list and save your work before applying it.
 
-Reopen Ripple after restarting to choose what to remove. Cleanup never starts on its own.
+> [!IMPORTANT]
+> Uninstalling an app can erase data it stores locally. Back up anything you want to keep. Use **Restore → Create point** to confirm you have a restore point. Ripple can continue even if Windows can’t create one.
 
-## First run
+## Technical stuff
 
-Read the terms and check the acceptance box. Both Google sign-in and offline mode require your agreement. After you continue, Windows will ask for permission to handle restore points, system cleanup and repairs. If you skip the prompt, you can still review apps, adjust your settings and clear your own caches. Choose **Allow admin access** later without starting over.
+Ripple is a C# desktop app built with WPF and Windows PowerShell. It targets Windows 10 and 11 with Windows PowerShell 5.1 and .NET Framework 4.8. On Windows 11 ARM64, use .NET Framework 4.8.1.
 
-1. Choose **Sign in with Google** if you have a Google desktop client set up on this PC. To skip sign-in, open **Settings** and choose **Continue offline**. You can change the theme there too.
-2. Open **Apps** and double-check the ticked boxes. Ripple can miss signs that you've used an app.
-3. Pick what to clean. I'd leave **Prefetch** alone, especially on a hard drive. Windows uses it to open apps faster.
-4. Open **Review changes**. If the list looks right, save your work and apply it.
-
-> **Before you remove an app**
->
-> Uninstalling can erase data stored inside that app. Back up anything you care about. Ripple can continue if Windows can't create a restore point, so use **Restore > Create point** first if you want to confirm you have one.
-
-## Stopping a run
-
-Click **Cancel** to stop at the next safe point. Leave Ripple open while the current step finishes. During a repair, cancelling also stops the automatic restart.
-
-Ripple tries to undo preferences changed in that run. It leaves later edits alone. Files already deleted, removed app data, completed Windows repairs and third-party installs can stay changed. Check **Activity** before trying again.
-
-Logs go to `C:\Ripple Windows\Logs` on a typical Windows install. If Windows won't allow that, check `%LOCALAPPDATA%\Ripple Windows\Logs`. Logs can contain local paths, so read them before sharing.
-
-## A few things worth knowing
-
-| Page | What you'll find |
-| --- | --- |
-| Appearance | Keep or turn off individual effects. Everything starts on **Keep**. |
-| Cleanup | Temporary files and caches. Locked files are skipped. |
-| Windows | Adjust background activity or start a separate repair. |
-| Tune | Search for a setting or browse by category. **Open** takes you into Windows Settings. |
-| Get apps | Pick software to install or download with WinGet. Built-in apps open in the Store. |
-| Alternatives | Search by app name or task. Try Media Player to find VLC, or Microsoft Office to find LibreOffice. |
-| Uninstall | Search installed desktop programs by name or publisher. Check the version and account before confirming. |
-| Components | See which optional features and capabilities are available on this PC. |
-| Profiles | Save your picks or capture the Tune options already active on your PC. |
-| Setup media | Make a Windows answer file or put together an installation folder. |
-| Activity | Progress and the result of each step. Check here if Windows skips something. |
-| Restore | Undo saved preferences, find removed apps in the Store, or open Windows recovery. |
-
-Installing an alternative keeps the original app. Try opening a few of your files in the replacement before uninstalling anything. Back up local data and close the program first. If more than one copy is installed or the uninstaller needs help, use **Installed apps in Settings**. For Windows apps, use **Apps**.
-
-Changes in **Tune** go through **Review changes**. Power plans, app installs and Windows components have their own confirmation. Some settings take effect the next time you sign in.
-
-**Undo settings** covers the preferences you applied through Review. It leaves later edits alone. Switch power plans and Windows components back on their own pages. It can't bring back deleted files or app data. If you're uninstalling Ripple and want your old preferences back, undo them first.
+I’ve tested 32-bit and 64-bit processes on x64 Windows. Native 32-bit Windows and ARM64 hardware still need testing.
 
 <details>
-<summary><strong>Moving to a new PC?</strong></summary>
+<summary><strong>Updates and downloads</strong></summary>
 
-1. Select the apps and settings you want. Go to **Profiles** and save your plan.
-2. Load the file on the other PC. Review your settings, then go to **Get apps** to install the software. The file leaves out accounts, removals and cache cleanup.
-3. For a fresh install, use **Setup media** to preview and save `Autounattend.xml`. Match the language and edition to your Windows image. Leave the edition blank if you're unsure.
+Ripple checks GitHub at launch and every six hours. It compares the three numbers in each stable version, so 1.10.0 comes after 1.9.0. Drafts and prereleases are skipped.
 
-You can also mount a Windows ISO and choose it under **Installation media**. Pick a separate destination and check the contents of any driver or installer folders you include. Ripple copies those folders in full. Only use drivers you trust and keep a backup of your files.
-
-To build a bootable x64 ISO, install the Windows ADK deployment tools first. Test the image in a VM before using it on a PC. Windows still asks where to install and how to set up your account.
+Finish your current task and choose **Update now**. Ripple verifies the matching installer or portable download, applies the update and reopens. Run Ripple under your regular Windows account to update.
 
 </details>
 
 <details>
-<summary><strong>Will it run on my PC?</strong></summary>
+<summary><strong>Cancel a run, restore settings or find the logs</strong></summary>
 
-Ripple targets Windows 10 and 11 with Windows PowerShell 5.1 and .NET Framework 4.8. On Windows 11 ARM64, use .NET Framework 4.8.1. There's no specific processor, RAM size or drive type required.
+Choose **Cancel** and leave Ripple open until the current step reaches a safe stopping point. Ripple tries to undo preferences changed during that run. Cancelling a repair also stops the automatic restart.
 
-I've tested 32-bit and 64-bit processes on x64 Windows. Native 32-bit Windows and ARM64 hardware still need testing.
+**Restore → Undo settings** covers saved preferences applied through Review and leaves later edits alone. Undo them before uninstalling Ripple. Change power plans and Windows components back on their own pages.
+
+Deleted files, removed app data, completed repairs and third-party installs can stay changed. Check **Activity** for the result of each step. Logs usually live in `C:\Ripple Windows\Logs`, with `%LOCALAPPDATA%\Ripple Windows\Logs` as a fallback. Check for personal paths before sharing a log.
 
 </details>
 
 <details>
-<summary><strong>How do updates work?</strong></summary>
+<summary><strong>What Repair Windows runs</strong></summary>
 
-Ripple checks when you open it and every six hours after that. When the banner appears, finish your current task and click **Update now**. Ripple downloads the matching package, installs it and reopens.
+Save your work and plug in your PC. Choose **Repair Windows** on Overview. Ripple runs DISM first, then System File Checker. Once both succeed, a 60-second restart countdown begins. Choose **Restart later** if you need more time.
 
-Updates run under your regular Windows account. If you're on a version older than 1.0.0, install the latest version manually from [Releases](https://github.com/arpan-pramanik/Ripple-Windows/releases). Private releases require GitHub CLI signed in with access to this repo.
+After the restart, reopen Ripple to start cleanup.
 
 </details>
 
-## Build it yourself
+<details>
+<summary><strong>Profiles and Windows installation media</strong></summary>
 
-From the project folder in Windows PowerShell 5.1, run
+Save your choices under **Profiles** and load them on another PC. The file leaves out accounts, app removals and cache cleanup. Review the options and use **Get apps** to install software.
+
+**Setup media** lets you preview and save `Autounattend.xml`. Match the language and edition to your Windows image. Leave the edition blank if you’re unsure.
+
+For installation media, mount a Windows ISO and choose a separate destination. Ripple copies selected driver and installer folders in full, so check their contents first. Building a bootable x64 ISO requires the Windows ADK deployment tools. Test it in a virtual machine before using it on a PC.
+
+</details>
+
+<details>
+<summary><strong>Build from source and run the tests</strong></summary>
+
+Open Windows PowerShell 5.1 in the project folder.
 
 ```powershell
 .\build.ps1 -NoMsi
 ```
 
-Open `dist\Mint\RippleWindows.exe`. For the installer too, run `.\build.ps1` without the flag.
-
-<details>
-<summary><strong>Run the checks</strong></summary>
+Open `dist\Mint\RippleWindows.exe`. To build the installer too, run `.\build.ps1` without the flag.
 
 ```powershell
 .\build.ps1 -Test
@@ -128,6 +114,12 @@ The desktop tests run a read-only scan. Cleanup and recovery tests use fixtures.
 
 </details>
 
----
+Ripple Windows is open source under the [Apache License 2.0](LICENSE). The bundled [Roboto fonts](src/Roboto-LICENSE.txt) include their own license.
 
-Ripple uses [Roboto](src/Roboto-LICENSE.txt).
+## Why this was made
+
+I started Ripple on an i3 PC with 8 GB of RAM and a hard drive. I wanted to clear some space and get rid of the Windows apps I never opened. I also liked how my desktop looked, and I wanted to keep it that way.
+
+That’s why the first scan just shows you what’s there. You get to pick what goes, right down to the last animation.
+
+[Arpan Pramanik](https://arpanpramanik.in)

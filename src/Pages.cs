@@ -91,7 +91,7 @@ partial class RippleWindows {
         var meta=new DockPanel{Margin=new Thickness(6,0,6,0)};
         var web=LinkBtn("arpanpramanik.in",()=>Open("https://arpanpramanik.in"),12,primary);
         Right(meta,web);
-        meta.Children.Add(Text("v1.0.0",11,sub));
+        meta.Children.Add(Text("v1.0.1",11,sub));
         footExp.Children.Add(meta);
         railFootExpanded=footExp;
         footHost.Children.Add(footExp);

@@ -82,6 +82,8 @@ partial class RippleWindows {
         Check(catalog.Any(x=>Matches(x[1],"Windows Media Player")&&x[2]=="VLC")&&
             catalog.Any(x=>Matches(x[1],"Microsoft Office")&&x[2]=="LibreOffice"),"media and Office replacements");
         w.Draw("Alternatives");w.RenderPage("Alternatives");
+        w.FollowTheme(true);w.Draw("Alternatives");w.RenderPage("AlternativesDark");
+        w.FollowTheme(false);w.Draw("Alternatives");
         w.Click("Show more");w.RenderPage("AlternativesMore");
         Check(Buttons((UIElement)w.Content).Count(b=>AutomationProperties.GetName(b)=="Install")==40,"show another page of alternatives");
         w.Click("Office");w.RenderPage("Office");
@@ -216,7 +218,15 @@ partial class RippleWindows {
         File.WriteAllText(@"build\results.txt","");
         var current=typeof(RippleWindows).Assembly.GetName().Version;
         string tag="v"+current.ToString(3);
-        string future="v"+new Version(current.Major,current.Minor,current.Build+1)+"-beta";
+        string future="v"+new Version(current.Major,current.Minor,current.Build+1);
+        Check(Resource("project-license")==File.ReadAllText("LICENSE")&&Resource("project-license").Contains("Apache License"),"include Apache 2.0 in both builds");
+        Check(NewerRelease("v2.9.0\nv2.10.0\nv9.0.0-beta")=="v2.10.0","compare version numbers");
+        Check(NewerRelease(future.Substring(1))==future.Substring(1)&&AssetName("1.2.3",true)==AssetName("v1.2.3",true),"with or without v");
+        foreach(string bad in new[]{future+"-alpha",future+"-beta.1",future+"-rc",future+"/bad","01.2.3","1.2.3.4"}){
+            bool blocked=false;
+            try{AssetName(bad,false);}catch(InvalidDataException){blocked=true;}
+            Check(ReleaseNumber(bad)==null&&blocked,"reject invalid package version "+bad);
+        }
         Check(NewerRelease(tag+"\n"+future+"\nv0.0.1")==future,"highest newer release");
         Check(NewerRelease(tag+"\nv0.0.1\nv999.0.0/evil")==null,"ignore old and malformed tags");
         var stopping=new RippleWindows();
@@ -258,9 +268,10 @@ partial class RippleWindows {
             Check(RunPowerShell(client,messages.Add,false,AllowedJobs(w.Plan("scan")))!=0 && !messages.Contains("LOG|Simulated task 1"),"scan cannot forward admin requests");
         } finally { EndSession(); }
         Check(AskWorker(1,m=>{})!=0,"missing worker fails closed");
-        string feed="<feed xmlns='http://www.w3.org/2005/Atom'><entry><link href='https://github.com/"+Repo+"/releases/tag/"+future+"'/></entry></feed>";
-        using(var data=new MemoryStream(Encoding.UTF8.GetBytes(feed)))
-            Check(NewerRelease(FeedTags(data,Repo))==future,"public release feed fallback");
+        Check(PublicTags("[{\"tag_name\":\"v9.0.0\",\"prerelease\":true},{\"tag_name\":\"v8.0.0\",\"draft\":true},{\"tag_name\":\""+future+"\"}]")==future,"ignore unpublished and preview releases");
+        string urlPrefix="https://github.com/"+Repo+"/releases/tag/";
+        Check(LatestRedirect(urlPrefix+future)==future&&LatestRedirect(urlPrefix+future+"-beta")==null&&
+            LatestRedirect("https://example.com/"+future)==null,"public latest release fallback");
         w.motion=false;
         string verifier=GoogleAuthService.CreateVerifier();
         string challenge=GoogleAuthService.CreateChallenge(verifier);

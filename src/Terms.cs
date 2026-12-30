@@ -43,6 +43,21 @@ partial class RippleWindows {
         p.Children.Add(Gap(read,0,8));
         p.Children.Add(Gap(box,0,18));
     }
+    void ShowLicense(Window owner){
+        var dialog=new Window{Owner=owner,Title="Ripple Windows  /  Apache License 2.0",
+            Width=owner.Width,Height=owner.Height,Background=B(bg),FontFamily=FontFamily,
+            WindowStartupLocation=WindowStartupLocation.CenterOwner};
+        var panel=new DockPanel{Margin=new Thickness(24)};
+        var close=Btn("Close",()=>dialog.Close(),"",true);
+        close.IsCancel=true;close.HorizontalAlignment=HorizontalAlignment.Right;
+        Bottom(panel,Gap(close,14,0));
+        panel.Children.Add(new TextBox{Text=Resource("project-license"),IsReadOnly=true,
+            TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+            Background=B(bg),Foreground=B(ink),BorderThickness=new Thickness(0),FontSize=15});
+        dialog.Content=panel;
+        dialog.SourceInitialized+=delegate{TintCaption(dialog);};
+        dialog.ShowDialog();
+    }
     void ShowTerms(){
         var dialog=new Window{Owner=this,Title="Ripple Windows  /  Terms and conditions",
             Width=Math.Min(720,SystemParameters.WorkArea.Width),Height=Math.Min(720,SystemParameters.WorkArea.Height),
@@ -51,7 +66,12 @@ partial class RippleWindows {
         DockTop(panel,Gap(Text("Terms and conditions",25,ink,true),0,12));
         var close=Btn("Close",()=>dialog.Close(),"",true);
         close.IsCancel=true;close.HorizontalAlignment=HorizontalAlignment.Right;
-        Bottom(panel,Gap(close,14,0));
+        var actions=new DockPanel();
+        Right(actions,close);
+        var license=LinkBtn("Apache License 2.0",()=>ShowLicense(dialog),14,primary);
+        license.HorizontalAlignment=HorizontalAlignment.Left;
+        actions.Children.Add(license);
+        Bottom(panel,Gap(actions,14,0));
         var content=Stack();
         content.Children.Add(Gap(Text("Ripple Windows   /   Revision "+TermsRevision,13,sub),0,10));
         content.Children.Add(Box(tone,ShapeL,Text("You choose what to change. Save your work and verify your backups first. Removed apps, local data and cleared caches may be lost permanently.",15,onTone,true),18,14));

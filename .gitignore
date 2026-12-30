@@ -27,4 +27,8 @@
 *.env*
 *.log
 !/README.md
+!/LICENSE
+!/assets/ripple.png
+!/assets/alternatives.png
+!/assets/alternatives-dark.png
 /others/

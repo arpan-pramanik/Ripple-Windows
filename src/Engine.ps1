@@ -76,7 +76,7 @@ function Initialize-RunLog($mode, $plan) {
         $accountLabel = if ($plan.account -eq "Google") { "Google" } else { "Offline mode" }
         $header = @(
             '============================================================',
-            'Ripple Windows v1.0.0 - Run Log',
+            'Ripple Windows v1.0.1 - Run Log',
             "Started      : $($script:startedAt.ToString('yyyy-MM-dd HH:mm:ss zzz', [Globalization.CultureInfo]::InvariantCulture))",
             "Run ID       : $runId",
             "Mode         : $mode",

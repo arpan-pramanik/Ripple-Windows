@@ -19,17 +19,25 @@ partial class RippleWindows {
     Border updateBar;
     FrameworkElement body;
 
+    // ota update fix
+    // Only a three-part version can select a package. Keep the original tag for signature checks.
+    static Version ReleaseNumber(string tag){
+        if(String.IsNullOrEmpty(tag)||!Regex.IsMatch(tag,@"\Av?[0-9]{1,8}\.[0-9]{1,8}\.[0-9]{1,8}\z"))return null;
+        var digits=tag[0]=='v'?tag.Substring(1):tag;
+        Version version;
+        return Version.TryParse(digits,out version)&&version.ToString(3)==digits?version:null;
+    }
+
     static string NewerRelease(string tags) {
-        Version current = typeof(RippleWindows).Assembly.GetName().Version;
-        Version best = new Version(current.Major,current.Minor,current.Build);
-        string result = null;
-        foreach(string line in tags.Split('\n')) {
-            string tag = line.Trim();
-            var match = Regex.Match(tag,@"^v(\d{1,8}\.\d{1,8}\.\d{1,8})(?:-[a-zA-Z0-9.-]+)?$");
-            Version candidate;
-            if(match.Success && Version.TryParse(match.Groups[1].Value,out candidate) && candidate > best) {
-                best = candidate;
-                result = tag;
+        Version current=typeof(RippleWindows).Assembly.GetName().Version;
+        Version best=new Version(current.Major,current.Minor,current.Build);
+        string result=null;
+        foreach(string line in tags.Split('\n')){
+            string tag=line.Trim();
+            Version candidate=ReleaseNumber(tag);
+            if(candidate!=null&&candidate>best){
+                best=candidate;
+                result=tag;
             }
         }
         return result;
@@ -140,38 +148,41 @@ partial class RippleWindows {
         }
     }
 
-    class ReleaseInfo { public string tag_name {get;set;} public bool draft {get;set;} }
-    static string FeedTags(Stream data,string repo){
-        var settings=new System.Xml.XmlReaderSettings{XmlResolver=null,DtdProcessing=System.Xml.DtdProcessing.Prohibit,MaxCharactersInDocument=2000000};
-        var tags=new StringBuilder();
-        string prefix="https://github.com/"+repo+"/releases/tag/";
-        using(var xml=System.Xml.XmlReader.Create(data,settings)){
-            while(xml.Read()){
-                if(xml.NodeType!=System.Xml.XmlNodeType.Element || xml.LocalName!="link" || xml.Depth!=2)continue;
-                var link=xml.GetAttribute("href");
-                if(link!=null && link.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))
-                    tags.AppendLine(link.Substring(prefix.Length));
-            }
-        }
-        return tags.ToString();
+    class ReleaseInfo {
+        public string tag_name {get;set;}
+        public bool draft {get;set;}
+        public bool prerelease {get;set;}
     }
-    static string PublicFeed(string repo){
-        using(var data=new MemoryStream()){
-            ReadPublic("https://github.com/"+repo+"/releases.atom",data,2000000);
-            data.Position=0;
-            return NewerRelease(FeedTags(data,repo));
-        }
+    static string PublicTags(string json){
+        var releases=new JavaScriptSerializer().Deserialize<ReleaseInfo[]>(json);
+        if(releases==null)return null;
+        return NewerRelease(String.Join("\n",releases.Where(r=>r!=null&&!r.draft&&!r.prerelease).Select(r=>r.tag_name)));
     }
-    static string LatestTag() {
-        string tags=GitHub("release list --exclude-drafts --json tagName --jq .[].tagName",Environment.SystemDirectory);
+    static string LatestRedirect(string location){
+        string prefix="https://github.com/"+Repo+"/releases/tag/";
+        if(location==null||!location.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))return null;
+        string tag=location.Substring(prefix.Length);
+        return ReleaseNumber(tag)==null?null:NewerRelease(tag);
+    }
+    static string PublicLatest(){
+        // The Atom feed also includes prereleases. GitHub's latest redirect points at a full release.
+        var request=(HttpWebRequest)WebRequest.Create("https://github.com/"+Repo+"/releases/latest");
+        request.Method="HEAD";
+        request.AllowAutoRedirect=false;
+        request.UserAgent="RippleWindows";
+        request.Timeout=request.ReadWriteTimeout=30000;
+        using(var response=(HttpWebResponse)request.GetResponse())
+            return LatestRedirect(response.Headers[HttpResponseHeader.Location]);
+    }
+    static string LatestTag(){
+        string tags=GitHub("release list --exclude-drafts --exclude-pre-releases --json tagName --jq .[].tagName",Environment.SystemDirectory);
         if(tags!=null)return NewerRelease(tags);
-        try {
-            using(var data=new MemoryStream()) {
+        try{
+            using(var data=new MemoryStream()){
                 ReadPublic("https://api.github.com/repos/"+Repo+"/releases",data,2000000);
-                var list=new JavaScriptSerializer().Deserialize<ReleaseInfo[]>(Encoding.UTF8.GetString(data.ToArray()));
-                return NewerRelease(String.Join("\n",list.Where(r=>!r.draft).Select(r=>r.tag_name)));
+                return PublicTags(Encoding.UTF8.GetString(data.ToArray()));
             }
-        } catch(WebException) { return PublicFeed(Repo); }
+        }catch(WebException){return PublicLatest();}
     }
 
     static void Fetch(string dir,string tag,string file,int limit) {
