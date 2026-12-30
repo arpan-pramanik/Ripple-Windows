@@ -60,7 +60,7 @@ if ($TestX86) {
     $platform = 'x86'
 }
 $flags = @('/nologo','/target:winexe',"/platform:$platform",'/optimize+','/codepage:65001','/r:System.Xml.Linq.dll','/r:System.Windows.Forms.dll','/r:System.Xaml.dll','/r:System.Web.Extensions.dll','/r:System.Security.dll','/r:System.Management.dll','/r:System.IO.Compression.dll',
-    '/resource:LICENSE,project-license','/resource:src\Choices.ps1,choices','/resource:build\Engine.ps1,engine','/resource:src\Theme.xaml,theme','/win32manifest:src\app.manifest')
+    '/resource:assets\buy-me-a-coffee.png,coffee-button','/resource:LICENSE,project-license','/resource:src\Choices.ps1,choices','/resource:build\Engine.ps1,engine','/resource:src\Theme.xaml,theme','/win32manifest:src\app.manifest')
 & "$PSScriptRoot\src\Icon.ps1"
 
 $files = (Get-ChildItem 'src\*.cs').FullName

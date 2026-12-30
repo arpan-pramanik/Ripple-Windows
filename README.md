@@ -1,3 +1,7 @@
+<p align="right">
+  <a href="https://buymeacoffee.com/arpanpramaz"><img src="assets/buy-me-a-coffee.png" width="142" alt="Buy me a coffee"></a>
+</p>
+
 <div align="center">
 
 <img src="assets/ripple.png" width="88" height="88" alt="Ripple Windows logo">
@@ -10,8 +14,6 @@ Remove apps you never open, clear caches and tune Windows 10 or 11.<br>
 See what will change before you apply it.
 
 **[Download for Windows](https://github.com/arpan-pramanik/Ripple-Windows/releases/latest)** &nbsp; · &nbsp; [How to install](#how-to-install) &nbsp; · &nbsp; [Technical stuff](#technical-stuff) &nbsp; · &nbsp; [Why this was made](#why-this-was-made)
-
-[Support Ripple Windows](https://buymeacoffee.com/arpanpramaz)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/alternatives-dark.png">

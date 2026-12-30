@@ -276,6 +276,15 @@ partial class RippleWindows {
         var handle=new System.Windows.Interop.WindowInteropHelper(app).EnsureHandle();
         foreach(bool night in new[]{true,false}){
             app.FollowTheme(night);
+            app.scanned=true;
+            app.railCollapsed=false;
+            app.Draw("Appearance");
+            app.RenderPage(night?"CoffeeDark":"CoffeeLight",800,480);
+            var workspace=(FrameworkElement)app.Content;
+            var support=Buttons(workspace).Single(b=>AutomationProperties.GetName(b)=="Buy me a coffee");
+            var position=support.TranslatePoint(new Point(),workspace);
+            Check(support.Background is ImageBrush && position.Y<24 &&
+                Math.Abs(position.X+support.ActualWidth-780)<1,"coffee badge at top right in "+(night?"dark":"light")+" mode");
             bool applied=app.TintCaption(app);
             if(!SystemParameters.HighContrast&&Environment.OSVersion.Version.Build>=22000)
                 Check(applied,night?"Windows accepted the dark title bar":"Windows accepted the light title bar");

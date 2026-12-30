@@ -91,8 +91,6 @@ partial class RippleWindows {
         var meta=new DockPanel();
         var web=LinkBtn("arpanpramanik.in",()=>Open("https://arpanpramanik.in"),12,primary);
         Right(meta,web);
-        var coffee=LinkBtn("Buy me a coffee",()=>Open("https://buymeacoffee.com/arpanpramaz"),12,primary);
-        footExp.Children.Add(coffee);
         meta.Children.Add(Text("v1.0.3",11,sub));
         footExp.Children.Add(meta);
         railFootExpanded=footExp;
@@ -175,6 +173,7 @@ partial class RippleWindows {
             if(showReview)headerActions.Children.Add(Gap(Btn("Review changes",()=>Draw("Review"),"\uE72A",true),0,0,0,8));
             headerActions.Children.Add(Tool("Scan again","\uE72C",()=>Run("scan"),true));
         }
+        headerActions.Children.Add(Gap(CoffeeButton(),0,0,12));
         Right(top,headerActions);
         var titleBlock=Stack();
         titleBlock.Children.Add(Text(page=="Review"?"Review changes":page,25,ink,true));
@@ -494,6 +493,29 @@ partial class RippleWindows {
                 else history.Children.Add(Btn("Open Microsoft Store",()=>Open("ms-windows-store://home"),"\uE719",false,true));
             }));
         });
+    }
+    static ImageBrush coffeeBadge;
+    Button CoffeeButton(){
+        if(coffeeBadge==null){
+            var badge=new System.Windows.Media.Imaging.BitmapImage();
+            using(var stream=typeof(RippleWindows).Assembly.GetManifestResourceStream("coffee-button")){
+                badge.BeginInit();
+                badge.CacheOption=System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                badge.StreamSource=stream;
+                badge.EndInit();
+            }
+            coffeeBadge=new ImageBrush(badge){Stretch=Stretch.Uniform};
+            coffeeBadge.Freeze();
+        }
+        var button=new Button{
+            Width=128,Height=36,Background=coffeeBadge,Foreground=Brushes.Black,
+            Style=(Style)Application.Current.Resources["SegmentButton"],Tag=new CornerRadius(6),
+            ToolTip="Support Arpan on Buy Me a Coffee"
+        };
+        RenderOptions.SetBitmapScalingMode(button,BitmapScalingMode.HighQuality);
+        AutomationProperties.SetName(button,"Buy me a coffee");
+        button.Click+=delegate{Open("https://buymeacoffee.com/arpanpramaz");};
+        return button;
     }
     Button LinkBtn(string label,Action click,double size,string color){
         var b=new Button{
