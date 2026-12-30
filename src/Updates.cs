@@ -64,23 +64,26 @@ partial class RippleWindows {
     }
 
     static string GitHub(string args,string dir) {
-        string exe=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"GitHub CLI","gh.exe");
-        if(!File.Exists(exe))return null;
-        var info=new ProcessStartInfo(exe,args+" --repo github.com/"+Repo){
-            WorkingDirectory=dir,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true
-        };
-        info.EnvironmentVariables["GH_PROMPT_DISABLED"]="1";
-        info.EnvironmentVariables["GH_NO_UPDATE_NOTIFIER"]="1";
-        using(var process=Process.Start(info)){
-            var output=process.StandardOutput.ReadToEndAsync();
-            process.StandardError.ReadToEndAsync();
-            if(!process.WaitForExit(90000)){return null;}
-            return process.ExitCode==0 && output.Wait(2000)?output.Result:null;
-        }
+        try {
+            string exe=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"GitHub CLI","gh.exe");
+            if(!File.Exists(exe))return null;
+            var info=new ProcessStartInfo(exe,args+" --repo github.com/"+Repo){
+                WorkingDirectory=dir,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true
+            };
+            info.EnvironmentVariables["GH_PROMPT_DISABLED"]="1";
+            info.EnvironmentVariables["GH_NO_UPDATE_NOTIFIER"]="1";
+            using(var process=Process.Start(info)){
+                var output=process.StandardOutput.ReadToEndAsync();
+                process.StandardError.ReadToEndAsync();
+                if(!process.WaitForExit(90000)){return null;}
+                return process.ExitCode==0 && output.Wait(2000)?output.Result:null;
+            }
+        } catch(System.ComponentModel.Win32Exception){return null;}
     }
 
     // Public releases also work without GitHub CLI. Private access stays with gh.
     static void ReadPublic(string url,Stream output,int limit) {
+        ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;
         var request=(HttpWebRequest)WebRequest.Create(url);
         request.UserAgent="RippleWindows";
         request.Timeout=request.ReadWriteTimeout=30000;
@@ -98,14 +101,37 @@ partial class RippleWindows {
     }
 
     class ReleaseInfo { public string tag_name {get;set;} public bool draft {get;set;} }
+    static string FeedTags(Stream data,string repo){
+        var settings=new System.Xml.XmlReaderSettings{XmlResolver=null,DtdProcessing=System.Xml.DtdProcessing.Prohibit,MaxCharactersInDocument=2000000};
+        var tags=new StringBuilder();
+        string prefix="https://github.com/"+repo+"/releases/tag/";
+        using(var xml=System.Xml.XmlReader.Create(data,settings)){
+            while(xml.Read()){
+                if(xml.NodeType!=System.Xml.XmlNodeType.Element || xml.LocalName!="link" || xml.Depth!=2)continue;
+                var link=xml.GetAttribute("href");
+                if(link!=null && link.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))
+                    tags.AppendLine(link.Substring(prefix.Length));
+            }
+        }
+        return tags.ToString();
+    }
+    static string PublicFeed(string repo){
+        using(var data=new MemoryStream()){
+            ReadPublic("https://github.com/"+repo+"/releases.atom",data,2000000);
+            data.Position=0;
+            return NewerRelease(FeedTags(data,repo));
+        }
+    }
     static string LatestTag() {
         string tags=GitHub("release list --exclude-drafts --json tagName --jq .[].tagName",Environment.SystemDirectory);
         if(tags!=null)return NewerRelease(tags);
-        using(var data=new MemoryStream()) {
-            ReadPublic("https://api.github.com/repos/"+Repo+"/releases",data,2000000);
-            var list=new JavaScriptSerializer().Deserialize<ReleaseInfo[]>(Encoding.UTF8.GetString(data.ToArray()));
-            return NewerRelease(String.Join("\n",list.Where(r=>!r.draft).Select(r=>r.tag_name)));
-        }
+        try {
+            using(var data=new MemoryStream()) {
+                ReadPublic("https://api.github.com/repos/"+Repo+"/releases",data,2000000);
+                var list=new JavaScriptSerializer().Deserialize<ReleaseInfo[]>(Encoding.UTF8.GetString(data.ToArray()));
+                return NewerRelease(String.Join("\n",list.Where(r=>!r.draft).Select(r=>r.tag_name)));
+            }
+        } catch(WebException) { return PublicFeed(Repo); }
     }
 
     static void Fetch(string dir,string tag,string file,int limit) {
