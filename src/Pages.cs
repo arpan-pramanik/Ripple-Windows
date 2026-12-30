@@ -22,7 +22,9 @@ partial class RippleWindows {
         "Stop Windows asking you to rate features."};
     string Summary(int n,string one,string many){return n+" "+(n==1?one:many);}
     void Draw(string name){
+        if(repairing || restartPending)name="Repair";
         page=name; stageLabel=null;consoleBox=null;track=null;
+        if(page=="Repair"){RepairPage();return;}
         if(page=="Welcome"){ DrawWelcome(); return; }
         var root=new DockPanel{Background=B(bg)};
         var left=new DockPanel{Width=204,Margin=new Thickness(14,22,6,18)};
@@ -31,7 +33,7 @@ partial class RippleWindows {
         brand.Children.Add(Gap(word,0,0,10));DockTop(left,Gap(brand,3,24,13));
         var foot=Stack();
         foot.Children.Add(Gap(AccountCard(),0,12,8,8));
-        foot.Children.Add(Gap(Text("Alpha  •  v0.0.6",13,sub),0,3,16));
+        foot.Children.Add(Gap(Text("Alpha  •  v0.0.7",13,sub),0,3,16));
         var web=LinkBtn("arpanpramanik.in",()=>Open("https://arpanpramanik.in"),13,primary);
         web.HorizontalAlignment=HorizontalAlignment.Left;foot.Children.Add(Gap(web,0,0,16));
         Bottom(left,foot);
@@ -80,9 +82,8 @@ partial class RippleWindows {
                 Note(content,"Only temporary files at least seven days old are eligible in Temp. Close apps and save your work first. Ripple Windows skips Downloads, Documents and the Recycle Bin.");
                 break;
             case "Windows":
-                Note(content,"Choose what Ripple Windows can change on this Windows account.");
+                RepairChoice(content);
                 Toggle(content,"Reduce background activity","Limit selected background apps, game recording, personalized suggestions and automatic installation of suggested apps.",tune,v=>tune=v);
-                Toggle(content,"Repair Windows","Run DISM, then System File Checker. This needs administrator approval and can take a long time. Stay plugged in and online.",repair,v=>repair=v);
                 content.Children.Add(Row("Need to undo a change?","Restore preferences or open Windows recovery tools.",Btn("Restore",()=>Draw("Restore"),"",false,true)));
                 break;
             case "Restore":RestorePage(content);break;
@@ -107,12 +108,14 @@ partial class RippleWindows {
         var action=Btn(busy?"Scanning…":scanned?"Review changes":"Scan again",()=>{if(scanned) Draw("Review");else Run("scan");},scanned?"\uE72A":"\uE72C",true);
         action.HorizontalAlignment=HorizontalAlignment.Left;action.IsEnabled=!busy;h.Children.Add(action);
         hero.Children.Add(h);p.Children.Add(Box(tone,30,hero,26,21));
+        if(afterRepair)Note(p,"Windows restarted. Review your cleanup choices when you're ready.");
+        else RepairChoice(p);
         p.Children.Add(Gap(Text("Your plan",20,ink,true),24,12,5));
         int count=hide.Count(x=>x);
         LinkRow(p,1,"Appearance",count==0?"Keep your current Windows appearance":Summary(count,"feature","features")+" to turn off",0);
         LinkRow(p,2,"Optional apps",scanned?apps.Count(x=>x.chosen)+" selected for removal"+(apps.Any(x=>x.Used)?"  •  Review apps you may have used":""):"Review apps installed on this account",2);
         LinkRow(p,3,"Cache cleanup",Summary((user?1:0)+(system?1:0)+(prefetch?1:0),"category selected","categories selected"),1);
-        LinkRow(p,4,"Windows",tune?(repair?"Background activity and system repair":"Reduce background activity"):(repair?"System repair":"No Windows tasks selected"),3);
+        LinkRow(p,4,"Windows",tune?"Reduce background activity":"No Windows tasks selected",3);
         if(issues>0) p.Children.Add(Gap(Text("Check Activity for "+Summary(issues,"warning","warnings")+".",14,warn),10));
     }
     void LinkRow(StackPanel p,int n,string title,string desc,int color){
@@ -158,12 +161,11 @@ partial class RippleWindows {
         if(system)caches.Add("Windows temporary files and download cache");
         if(prefetch)caches.Add("Prefetch traces. Apps may open more slowly at first.");
         if(caches.Count>0)p.Children.Add(Row("Clear caches",String.Join("\n",caches),null,navIcons[3],1));
-        if(repair)p.Children.Add(Row("Repair Windows","DISM followed by SFC. Keep your computer plugged in.",null,"\uE90F",3));
         Label(p,"Before you apply");
-        if(!IsAdmin && (protect||system||prefetch||repair))
-            p.Children.Add(Row("Administrator access","Restart as admin so Windows allows restore points, system cleanup, and repairs in one step. Otherwise Ripple Windows skips blocked admin tasks and continues with the rest.",Btn("Restart as admin",()=>RestartAsAdmin(),"\uE7EF",false,true)));
+        if(!IsAdmin && (protect||system||prefetch))
+            p.Children.Add(Row("Administrator access","Restart as admin so Windows allows restore points and system cleanup in one step. Otherwise Ripple Windows skips blocked admin tasks and continues with the rest.",Btn("Restart as admin",()=>RestartAsAdmin(),"\uE7EF",false,true)));
         Toggle(p,"Create a Windows restore point","If approval is declined or Windows cannot create one, Ripple Windows logs a warning and continues with your other changes.",protect,v=>protect=v);
-        if(system||prefetch||repair)p.Children.Add(Gap(Text(IsAdmin?"Running as administrator. All selected system tasks can run directly.":"Without admin approval, account changes, app removals, and user caches still run.",14,sub),13,5,6));
+        if(system||prefetch)p.Children.Add(Gap(Text(IsAdmin?"Running as administrator. All selected system tasks can run directly.":"Without admin approval, account changes, app removals, and user caches still run.",14,sub),13,5,6));
         var bar=Stack(true);bar.HorizontalAlignment=HorizontalAlignment.Right;
         bar.Children.Add(Btn("Back",()=>Draw("Overview")));
         bar.Children.Add(Btn("Apply changes",()=>{
@@ -322,7 +324,7 @@ partial class RippleWindows {
             string bannerBg=dark?"#3A211D":"#FFE2DD";
             string badgeBg=dark?"#5A2D26":"#FFC7BF";
             string accent=dark?"#FFB59F":"#963622";
-            string heading=blocked?"Failed — Restore point unavailable":"Failed";
+            string heading=blocked?"Restore point unavailable":"Failed";
             string detail=error!=""?error:"Ripple Windows could not finish. Check the activity log below for details.";
             var row=new DockPanel();
             var badge=Box(badgeBg,19,Glyph("\uEA39",20,accent));badge.Width=badge.Height=44;
@@ -374,7 +376,7 @@ partial class RippleWindows {
         if(!String.IsNullOrEmpty(dir)){
             actions.Children.Add(Btn("Open log folder",()=>Open(dir),"\uE838"));
         }
-        if(!IsAdmin && transcript.ToString().IndexOf("administrator",StringComparison.OrdinalIgnoreCase)>=0){
+        if(!repairing && !IsAdmin && transcript.ToString().IndexOf("administrator",StringComparison.OrdinalIgnoreCase)>=0){
             actions.Children.Add(Gap(Btn("Restart as admin",()=>RestartAsAdmin(),"\uE7EF",false,true),0,0,10));
         }
         if(actions.Children.Count>0) p.Children.Add(Gap(actions,6));

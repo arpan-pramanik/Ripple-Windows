@@ -56,7 +56,7 @@ function Initialize-RunLog($mode, $plan) {
         $accountLabel = if ($plan.account -eq "Google") { "Google" } else { "Offline mode" }
         $header = @(
             '============================================================',
-            'Ripple Windows (Alpha) v0.0.6 - Run Log',
+            'Ripple Windows (Alpha) v0.0.7 - Run Log',
             "Started      : $($script:startedAt.ToString('yyyy-MM-dd HH:mm:ss zzz', [Globalization.CultureInfo]::InvariantCulture))",
             "Run ID       : $runId",
             "Mode         : $mode",
@@ -218,13 +218,13 @@ function Invoke-SystemStageDirect {
             $script:issues++
         }
     }
-    Report 'Review the repair summaries above. For details see Windows\Logs\DISM and Windows\Logs\CBS.'
+    if (!$SkipRepair) { Report 'Check the repair summaries above.' }
 }
 function Invoke-SystemStage {
     if ($Preview) {
         Report 'Would clean stale Windows Temp files and unpinned Delivery Optimization cache.'
         if (!$KeepPrefetch) { Report 'Would clear Windows Prefetch .pf traces.' }
-        Report 'Would run DISM /Online /Cleanup-Image /RestoreHealth /NoRestart then sfc /scannow.'
+        if (!$SkipRepair) { Report 'Would run DISM followed by SFC.' }
         return
     }
     if (Test-IsAdmin) {
@@ -233,13 +233,13 @@ function Invoke-SystemStage {
     }
     $encoded = Get-SystemCommand
     $systemLog = "$win\Logs\Wisor-$runId.log"
-    Report 'Approve the Windows administrator prompt to run system cleanup and repairs.'
+    if ($SkipRepair) { Report 'Approve the prompt for system cleanup.' } else { Report 'Approve the prompt for Windows repair.' }
     Report "System log - $systemLog"
     $exe = "$win\System32\WindowsPowerShell\v1.0\powershell.exe"
     try {
         $child = Start-Process -FilePath $exe -WorkingDirectory "$win\System32" -Verb RunAs -WindowStyle Hidden -PassThru -ArgumentList "-NoLogo -NoProfile -NonInteractive -EncodedCommand $encoded"
     } catch {
-        Warn "Administrator approval was not granted for system cleanup and repairs ($($_.Exception.Message)). Account changes, app removals, and user cache cleanup still apply. You can restart Ripple Windows as administrator to run these tasks."
+        Warn "Administrator approval was not granted. $($_.Exception.Message)"
         return
     }
     $seen = 0
@@ -290,11 +290,28 @@ function Process-Apps {
         foreach ($id in $plan.apps) { if ($id -notin $seen) { Warn 'An app changed since the scan. Run another scan to review it.' } }
     }
 }
+function Assert-RunPlan($plan) {
+    if ($plan.mode -notin @('scan','apply','restore','checkpoint','repair')) { throw 'Invalid operation.' }
+    if ($plan.mode -eq 'repair') {
+        if ($plan.repair -isnot [bool] -or !$plan.repair -or
+            @($plan.PSObject.Properties.Name | Where-Object {$_ -notin 'mode','repair','account'}).Count) {
+            throw 'Repair Windows must run alone.'
+        }
+    } elseif ($plan.repair) { throw 'Choose the separate Windows repair screen.' }
+}
+function Invoke-RepairOnly {
+    $SkipTune=$true
+    $SkipSystemCache=$true
+    $KeepPrefetch=$true
+    $SkipRepair=$false
+    Stage 'Preparing Windows repair'
+    Invoke-SystemStage
+}
 $script:outcome = 'Incomplete'
 $script:exitCode = 1
 try {
     $plan = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($request)) | ConvertFrom-Json
-    if ($plan.mode -notin @('scan','apply','restore','checkpoint')) { throw 'Invalid operation.' }
+    Assert-RunPlan $plan
     $Preview = $plan.mode -eq 'scan'
     $Undo = $plan.mode -eq 'restore'
     if ($build -lt 10240 -or ([Environment]::Is64BitOperatingSystem -and ![Environment]::Is64BitProcess) -or
@@ -320,6 +337,10 @@ try {
     if ($plan.mode -eq 'checkpoint') {
         Stage 'Restore point verified'
         $script:outcome = 'Restore point verified'
+    } elseif ($plan.mode -eq 'repair') {
+        Invoke-RepairOnly
+        $script:outcome = if ($script:issues) { 'Repair incomplete. No restart.' } else { 'Repair finished. Restart requested.' }
+        Report $script:outcome
     } elseif ($Undo) {
         Stage 'Restoring saved preferences'
         Update-Preferences
@@ -329,7 +350,7 @@ try {
     } else {
         $SkipTune = !$plan.tune
         $SkipSystemCache = !$plan.system
-        $SkipRepair = !$plan.repair
+        $SkipRepair = $true
         $KeepPrefetch = !$plan.prefetch
         foreach ($n in $plan.visuals) { if ([int]$n -in 1..8) { $script:off[[int]$n] = $true } }
         if ($Preview) { Stage 'Checking Windows preferences' } else { Stage 'Applying your preferences' }
@@ -345,7 +366,7 @@ try {
             try { Clear-UserCaches } catch { Warn "User caches - $($_.Exception.Message)" }
             [Console]::WriteLine("CACHE|$script:cacheFiles|$script:cacheBytes")
         }
-        if (!$Preview -and ($plan.system -or $plan.repair -or $plan.prefetch)) {
+        if (!$Preview -and ($plan.system -or $plan.prefetch)) {
             Stage 'Waiting for Windows approval'
             Invoke-SystemStage
         }

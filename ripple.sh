@@ -55,8 +55,8 @@ Press Enter on a blank line to continue. KEEP leaves the setting as is.
 --plain prints a scrolling transcript instead of the live dashboard.
 
 The default run changes current-user settings, uninstalls eligible unused
-Store apps, cleans selected caches and stale temp files, then runs DISM
-and SFC. Apps with signs of use require individual approval. Enter keeps
+Store apps and cleans selected caches and stale temp files. Use the desktop
+app for a separate Windows repair. Apps with signs of use require individual approval. Enter keeps
 the app. Uninstalling can erase local app data. Approve the Windows
 administrator prompt for the system stage.
 Clearing Prefetch can slow the next few launches. No automatic restart.
@@ -145,7 +145,7 @@ function Show-Panel([string]$prompt='', [switch]$Force) {
     $elapsed = $script:clock.Elapsed.ToString('hh\:mm\:ss')
     $brand = "$yellow$([char]0x25CE)$reset $strong" + 'RIPPLE WINDOWS' + "$reset  $dim" + 'by Arpan' + "$reset"
     $right = "arpanpramanik.in  /  $mode"
-    $tabs = @('Appearance','Settings','Apps','Cache','Repair')
+    $tabs = @('Appearance','Settings','Apps','Cache','System')
     if ($Undo) { $tabs = @('Restore') }
     $trail = for ($i = 0; $i -lt $tabs.Count; $i++) {
         $n = $i + 1
@@ -218,7 +218,7 @@ function Section($number, $name) {
           'Checking preferences and background activity.',
           'Looking for optional apps installed on your account.',
           'Checking for old temporary files and unlocked caches.',
-          'Preparing Windows repair tools.')[$script:step]
+          'Preparing system cleanup.')[$script:step]
     }
     if (!$Dashboard) { Write-Host '' }
     Report ("{0}   {1}" -f $number,$name) $accent
@@ -655,7 +655,7 @@ $systemStage = {
             Run-Repair 'DISM.exe' '/Online /Cleanup-Image /RestoreHealth /NoRestart'
             Run-Repair 'sfc.exe' '/scannow'
         }
-        Report 'Review the repair summaries above. For details see Windows\Logs\DISM and Windows\Logs\CBS.'
+        if (!$SkipRepair) { Report 'Review the repair summaries above.' }
     } finally { $writer.Dispose() }
     if ($script:failed) { exit 2 }
     exit 0
@@ -677,11 +677,11 @@ function Invoke-SystemStage {
     if ($Preview) {
         Report 'Would clean stale Windows Temp files and unpinned Delivery Optimization cache.'
         if (!$KeepPrefetch) { Report 'Would clear Windows Prefetch .pf traces.' }
-        Report 'Would run DISM /Online /Cleanup-Image /RestoreHealth /NoRestart then sfc /scannow.'
+        if (!$SkipRepair) { Report 'Would run DISM followed by SFC.' }
         return
     }
     $systemLog = "$win\Logs\Wisor-$runId.log"
-    $script:detail = 'Approve the Windows administrator prompt to start repairs.'
+    $script:detail = 'Approve the Windows administrator prompt to start system cleanup.'
     Report $script:detail
     Report "System log - $systemLog"
     Show-Panel -Force
@@ -689,11 +689,11 @@ function Invoke-SystemStage {
     try {
         $child = Start-Process -FilePath $exe -WorkingDirectory "$win\System32" -Verb RunAs -WindowStyle Hidden -PassThru -ArgumentList "-NoLogo -NoProfile -NonInteractive -EncodedCommand $encoded"
     } catch {
-        Warn "System cleanup and repairs did not start. Earlier account changes still apply. $($_.Exception.Message)"
+        Warn "System cleanup did not start. Earlier account changes still apply. $($_.Exception.Message)"
         return
     }
     $seen = 0
-    $script:detail = 'Clearing Windows caches. Repairs may take a while on a hard drive.'
+    $script:detail = 'Clearing Windows caches.'
     do {
         $done = $child.WaitForExit(850)
         if ([IO.File]::Exists($systemLog)) {
@@ -799,7 +799,8 @@ try {
         Section '04 / 05' 'Temporary files and caches'
         if ($Preview) { Report 'Estimated sizes before checking file locks' $dim }
         try { Clear-UserCaches } catch { Warn "User caches - $($_.Exception.Message)" }
-        Section '05 / 05' 'System cleanup and repair'
+        $SkipRepair = $true
+        Section '05 / 05' 'System cleanup'
         if (!$KeepPrefetch) { Report 'Clearing Prefetch can slow the next few launches.' $yellow }
         Invoke-SystemStage
     }
