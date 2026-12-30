@@ -21,7 +21,7 @@ Ripple puts those choices on one screen before you apply them. The first scan le
 | Keep Ripple in your Start menu | **Installer** · Run the `.msi` file. |
 | Try it without installing | **Portable** · Extract the whole `.zip` and open `RippleWindows.exe`. Keep the fonts beside it. |
 
-Both builds are in [Releases](https://github.com/arpan-pramanik/Ripple-Windows/releases). Choose the MSI or portable ZIP without `alpha` or `beta` in its name. The extra filenames let older versions find the same update.
+Both builds are in [Releases](https://github.com/arpan-pramanik/Ripple-Windows/releases). Choose the installer or the portable ZIP. Ripple uses `update.txt` to verify downloads.
 
 ## Repair or clean up?
 
@@ -100,7 +100,7 @@ I've tested 32-bit and 64-bit processes on x64 Windows. Native 32-bit Windows an
 
 Ripple checks when you open it and every six hours after that. When the banner appears, finish your current task and click **Update now**. Ripple downloads the matching package, installs it and reopens.
 
-Updates run under your regular Windows account. If you're on 0.0.4 or 0.0.5, grab a newer build from [Releases](https://github.com/arpan-pramanik/Ripple-Windows/releases) first. Private releases require GitHub CLI signed in with access to this repo.
+Updates run under your regular Windows account. If you're on a version older than 1.0.0, install the latest version manually from [Releases](https://github.com/arpan-pramanik/Ripple-Windows/releases). Private releases require GitHub CLI signed in with access to this repo.
 
 </details>
 

@@ -74,16 +74,7 @@ try {
             $signature=$rsa.SignData($bytes,'SHA256')
             ($record + [Convert]::ToBase64String($signature)) | Set-Content dist/update.txt -Encoding Ascii
         } finally { $rsa.Dispose() }
-        # Older clients request the original filenames. The bytes must be identical.
-        $compat=@()
-        foreach($channel in 'alpha','beta'){
-            foreach($source in $msi,$zip){
-                $aliasPath=$source.Replace("$version","$version-$channel")
-                Copy-Item -LiteralPath $source -Destination $aliasPath
-                $compat+=$aliasPath
-            }
-        }
-        gh release create $tag $msi $zip @compat dist/update.txt --repo $repo --target $sha --draft --title "Ripple Windows $version" --notes-file "$work\notes.md"
+        gh release create $tag $msi $zip dist/update.txt --repo $repo --target $sha --draft --title "Ripple Windows $version" --notes-file "$work\notes.md"
         if ($LASTEXITCODE) { throw 'Check GitHub for a partial draft.' }
         $drafts=gh api "repos/$repo/releases" | ConvertFrom-Json
         $pending=$drafts | Where-Object { $_.draft -and $_.tag_name -ceq $tag -and $_.target_commitish -ceq $sha }
