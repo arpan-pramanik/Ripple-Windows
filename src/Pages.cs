@@ -85,7 +85,7 @@ partial class RippleWindows {
         var meta=new DockPanel{Margin=new Thickness(4,0,4,0)};
         var web=LinkBtn("arpanpramanik.in",()=>Open("https://arpanpramanik.in"),12,primary);
         Right(meta,web);
-        meta.Children.Add(Text("v1.0.4",11,sub));
+        meta.Children.Add(Text("v1.0.5",11,sub));
         footExp.Children.Add(meta);
         railFootExpanded=footExp;
         footHost.Children.Add(footExp);
@@ -113,7 +113,7 @@ partial class RippleWindows {
             }
             string dest=navNames[i]; bool active=dest==page;
             string fg=active?onTone:sub;
-            var rowGrid=new Grid{Width=192};
+            var rowGrid=new Grid();
             var iconSlot=RailIcon(dest,fg,active,reason==DrawReason.Navigate&&prevPage!=name);
             iconSlot.Width=18;iconSlot.Height=18;
             iconSlot.HorizontalAlignment=HorizontalAlignment.Left;
@@ -124,7 +124,7 @@ partial class RippleWindows {
             lbl.TextWrapping=TextWrapping.NoWrap;
             lbl.HorizontalAlignment=HorizontalAlignment.Left;
             lbl.VerticalAlignment=VerticalAlignment.Center;
-            lbl.Margin=new Thickness(38,0,0,0);
+            lbl.Margin=new Thickness(38,0,16,0);
             railLabels.Add(lbl);
             rowGrid.Children.Add(lbl);
             var b=new Button{
@@ -134,7 +134,10 @@ partial class RippleWindows {
                 HorizontalContentAlignment=HorizontalAlignment.Left,
                 Padding=new Thickness(0),Width=railCollapsed?32:192,Height=30,
                 Margin=new Thickness(16,1,0,1),
-                Tag=new CornerRadius(20),ToolTip=dest
+                Tag=new CornerRadius(16),ToolTip=dest
+            };
+            b.SizeChanged+=(sender,e)=>{
+                if(e.HeightChanged)b.Tag=new CornerRadius(Math.Min(32,e.NewSize.Height)/2);
             };
             AutomationProperties.SetName(b,dest);
             b.Click+=delegate{Draw(dest);};

@@ -179,11 +179,14 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
-     <Grid ClipToBounds="True">
-      <Border CornerRadius="{TemplateBinding Tag}" Background="{TemplateBinding Background}"/>
-      <Border x:Name="hover" CornerRadius="{TemplateBinding Tag}" Background="{TemplateBinding Foreground}" Opacity="0"/>
-      <Border x:Name="press" CornerRadius="{TemplateBinding Tag}" Background="{TemplateBinding Foreground}" Opacity="0"/>
-      <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+     <!-- Keep the whole row clickable while the highlight hugs the label. -->
+     <Grid Background="Transparent" ClipToBounds="True">
+      <Grid HorizontalAlignment="Left" MaxHeight="32" ClipToBounds="True">
+       <Border x:Name="indicator" CornerRadius="{TemplateBinding Tag}" Background="{TemplateBinding Background}"/>
+       <Border x:Name="hover" CornerRadius="{TemplateBinding Tag}" Background="{TemplateBinding Foreground}" Opacity="0"/>
+       <Border x:Name="press" CornerRadius="{TemplateBinding Tag}" Background="{TemplateBinding Foreground}" Opacity="0"/>
+       <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+      </Grid>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True">

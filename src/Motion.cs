@@ -146,6 +146,7 @@ partial class RippleWindows {
         // Animate pill/button widths in lockstep around the stationary x=32 icon center.
         for(int i = 0; i < railNavButtons.Count; i++){
             var btn = railNavButtons[i];
+            btn.MinHeight=railCollapsed ? 32 : 0;
             if(useAnim) AnimateDouble(btn, btn, FrameworkElement.WidthProperty, targetBtnW, dur, SpatialEase);
             else { btn.BeginAnimation(FrameworkElement.WidthProperty, null); btn.Width = targetBtnW; }
         }

@@ -21,9 +21,9 @@ using Microsoft.Win32;
 
 [assembly:AssemblyTitle("Ripple Windows")]
 [assembly:AssemblyCompany("Arpan Pramanik")]
-[assembly:AssemblyVersion("1.0.4.0")]
-[assembly:AssemblyFileVersion("1.0.4.0")]
-[assembly:AssemblyInformationalVersion("1.0.4")]
+[assembly:AssemblyVersion("1.0.5.0")]
+[assembly:AssemblyFileVersion("1.0.5.0")]
+[assembly:AssemblyInformationalVersion("1.0.5")]
 
 partial class RippleWindows : Window {
     class AppItem {
@@ -139,7 +139,7 @@ partial class RippleWindows : Window {
             RefreshMotionPreference();
             if(themeMode=="system") FollowTheme(WindowsDark());
         };
-        Title="Ripple Windows   •   v1.0.4";
+        Title="Ripple Windows   •   v1.0.5";
         Width=Math.Min(1100,SystemParameters.WorkArea.Width);
         Height=Math.Min(796,SystemParameters.WorkArea.Height);
         MinWidth=Math.Min(816,Width); MinHeight=Math.Min(544,Height);

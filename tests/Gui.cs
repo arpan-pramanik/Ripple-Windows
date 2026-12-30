@@ -171,6 +171,11 @@ partial class RippleWindows {
         Check(Buttons((UIElement)w.Content).Count(b=>AutomationProperties.GetName(b)=="Install")==catalog.Count(c=>c[0]=="Office"),"filter by category");
         w.Click("Uninstall");w.RenderPage("UninstallLoading");
         Check(w.page=="Uninstall","uninstaller has a dedicated page");
+        w.CheckRailHighlights();
+        w.ToggleRail();
+        w.RenderPage("UninstallCollapsed");
+        w.CheckRailHighlights();
+        w.ToggleRail();
         var mock=new List<DesktopApp>{
             new DesktopApp{id="A",name="Sample browser",scope="All users",version="3.4.1",publisher="Example"},
             new DesktopApp{id="B",name="Sample editor",scope="This account",version="2.0",publisher="Example"}};
@@ -270,6 +275,21 @@ partial class RippleWindows {
     }
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
     static extern int DwmGetWindowAttribute(IntPtr hwnd,int attr,out int data,int size);
+    void CheckRailHighlights(){
+        for(int i=0;i<railNavButtons.Count;i++){
+            var row=railNavButtons[i];
+            var label=railLabels[i];
+            var shape=(Border)row.Template.FindName("indicator",row);
+            double width=shape.ActualWidth,height=shape.ActualHeight;
+            double right=label.TranslatePoint(new Point(label.ActualWidth,0),shape).X;
+            bool fits=railCollapsed ? width==32 && height==32 :
+                width<row.ActualWidth && Math.Abs(width-right-16)<1;
+            var center=shape.TranslatePoint(new Point(16,height/2),row);
+            Check(fits && shape.CornerRadius.Equals(new CornerRadius(height/2)) &&
+                Math.Abs(center.X-16)<1 && Math.Abs(center.Y-row.ActualHeight/2)<1,
+                row.ToolTip+" highlight at "+width+" x "+height);
+        }
+    }
     static void CheckTitleAndLayout(){
         var app=new RippleWindows();
         app.motion=false;
@@ -296,6 +316,7 @@ partial class RippleWindows {
         app.account=new AccountState{mode="offline",terms=TermsRevision};
         app.Draw("Overview");
         app.RenderPage("Sidebar",1080,740);
+        app.CheckRailHighlights();
         var rows=app.railNavButtons;
         var scroller=app.railScroller;
         double regular=rows[0].ActualHeight;
@@ -306,8 +327,14 @@ partial class RippleWindows {
             Check(i==6 || i==12 ? gap>=30 : Math.Abs(gap-2)<1,"sidebar gap before "+rows[i].ToolTip);
         }
         app.RenderPage("SidebarTall",1400,980);
+        app.CheckRailHighlights();
+        app.ToggleRail();
+        app.RenderPage("SidebarTallCollapsed",1400,980);
+        app.CheckRailHighlights();
+        app.ToggleRail();
         Check(rows[0].ActualHeight>regular && rows[0].ActualHeight<=40,"tall windows give the sidebar more room");
         app.RenderPage("SidebarLaptop",1080,695);
+        app.CheckRailHighlights();
         Check(scroller.ScrollableHeight<1,"sidebar fits a laptop window");
         app.RenderPage("SidebarShort",800,480);
         scroller.ScrollToEnd();
@@ -426,6 +453,7 @@ partial class RippleWindows {
         w.account=new AccountState{mode="offline"};
         w.railCollapsed=true;w.railPinned=true;
         w.Draw("Overview");w.RenderPage("CompactRail",800,480);
+        w.CheckRailHighlights();
         var keptMain=w.mainColumn;
         Check(w.railBorder.Width==64 && w.railNavButtons.All(b=>b.Width==32) && w.railFootCollapsed.Visibility==Visibility.Visible,"collapsed rail geometry and icons aligned");
         w.ToggleRail();
