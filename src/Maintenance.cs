@@ -40,7 +40,7 @@ partial class RippleWindows {
     static bool OpenSession(){
         if(AdminReady)return true;
         EndSession();
-        string name="Ripple-"+Guid.NewGuid().ToString("N");
+        string name=sessionName;
         try {
             maintenance=CreateChannel(name);
             var connect=maintenance.BeginWaitForConnection(null,null);
@@ -107,7 +107,7 @@ partial class RippleWindows {
                     writer.Write((byte)1);writer.Write("LOG|Simulated task "+op);
                     int result=0;
 #else
-                    string script=functions+"\r\nif(!(Test-IsAdmin)){exit 1}\r\n"+FixedJob(op)+"\r\nif($script:issues){exit 2}\r\nexit 0";
+                    string script=StopScript(args[1])+functions+"\r\nif(!(Test-IsAdmin)){exit 1}\r\n"+FixedJob(op)+"\r\nif($script:issues){exit 2}\r\nexit 0";
                     int result=RunPowerShell(script,delegate(string line){
                         writer.Write((byte)1);writer.Write(line);writer.Flush();
                     },true);

@@ -1,23 +1,197 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <ScaleTransform x:Key="PressScale" ScaleX="0.98" ScaleY="0.98"/>
+ <ScaleTransform x:Key="IconPressScale" ScaleX="0.94" ScaleY="0.94"/>
+ <Style x:Key="PillFocus">
+  <Setter Property="Control.Template">
+   <Setter.Value>
+    <ControlTemplate><Border CornerRadius="20" BorderThickness="2" BorderBrush="#88808088" Margin="-2"/></ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
  <Style TargetType="Button">
   <Setter Property="Cursor" Value="Hand"/>
   <Setter Property="Background" Value="Transparent"/>
-  <Setter Property="Padding" Value="16,10"/>
+  <Setter Property="BorderThickness" Value="0"/>
+  <Setter Property="Padding" Value="16,8"/>
   <Setter Property="HorizontalContentAlignment" Value="Center"/>
+  <Setter Property="FocusVisualStyle" Value="{StaticResource PillFocus}"/>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="Button">
+     <Grid x:Name="root" RenderTransformOrigin="0.5,0.5">
+      <Border CornerRadius="19" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"/>
+      <Border x:Name="hover" CornerRadius="19" Background="{TemplateBinding Foreground}" Opacity="0"/>
+      <Border x:Name="press" CornerRadius="19" Background="{TemplateBinding Foreground}" Opacity="0"/>
+      <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+     </Grid>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+       <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="hover" Storyboard.TargetProperty="Opacity" To=".07" Duration="0:0:0.10"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+       <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+      </Trigger>
+      <Trigger Property="IsPressed" Value="True">
+       <Setter TargetName="press" Property="Opacity" Value=".09"/>
+       <Setter TargetName="root" Property="RenderTransform" Value="{StaticResource PressScale}"/>
+      </Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".44"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
+ <Style x:Key="IconButton" TargetType="Button">
+  <Setter Property="Cursor" Value="Hand"/>
+  <Setter Property="Background" Value="Transparent"/>
+  <Setter Property="BorderThickness" Value="0"/>
+  <Setter Property="Padding" Value="0"/>
+  <Setter Property="FocusVisualStyle" Value="{StaticResource PillFocus}"/>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="Button">
+     <Grid x:Name="root" RenderTransformOrigin="0.5,0.5">
+      <Border CornerRadius="18" Background="{TemplateBinding Background}"/>
+      <Border x:Name="hover" CornerRadius="18" Background="{TemplateBinding Foreground}" Opacity="0"/>
+      <Border x:Name="press" CornerRadius="18" Background="{TemplateBinding Foreground}" Opacity="0"/>
+      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Grid>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+       <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="hover" Storyboard.TargetProperty="Opacity" To=".08" Duration="0:0:0.10"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+       <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+      </Trigger>
+      <Trigger Property="IsPressed" Value="True">
+       <Setter TargetName="press" Property="Opacity" Value=".10"/>
+       <Setter TargetName="root" Property="RenderTransform" Value="{StaticResource IconPressScale}"/>
+      </Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".44"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
+ <Style x:Key="ChipButton" TargetType="Button">
+  <Setter Property="Cursor" Value="Hand"/>
+  <Setter Property="Background" Value="Transparent"/>
+  <Setter Property="BorderThickness" Value="0"/>
+  <Setter Property="Padding" Value="12,0"/>
+  <Setter Property="FocusVisualStyle">
+   <Setter.Value>
+    <Style>
+     <Setter Property="Control.Template">
+      <Setter.Value>
+       <ControlTemplate><Border CornerRadius="10" BorderThickness="2" BorderBrush="#88808088" Margin="-2"/></ControlTemplate>
+      </Setter.Value>
+     </Setter>
+    </Style>
+   </Setter.Value>
+  </Setter>
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
      <Grid>
-      <Border CornerRadius="26" Background="{TemplateBinding Background}"/>
-      <Border x:Name="hover" CornerRadius="26" Background="{TemplateBinding Foreground}" Opacity="0"/>
-      <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
-      <Border x:Name="ring" CornerRadius="26" BorderThickness="2" BorderBrush="{TemplateBinding Foreground}" Opacity="0"/>
+      <Border CornerRadius="9" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"/>
+      <Border x:Name="hover" CornerRadius="9" Background="{TemplateBinding Foreground}" Opacity="0"/>
+      <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Grid>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="hover" Property="Opacity" Value=".07"/></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter TargetName="hover" Property="Opacity" Value=".14"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".44"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
+ <Style x:Key="SegmentButton" TargetType="Button">
+  <Setter Property="Cursor" Value="Hand"/>
+  <Setter Property="Background" Value="Transparent"/>
+  <Setter Property="BorderThickness" Value="0"/>
+  <Setter Property="Padding" Value="16,0"/>
+  <Setter Property="FocusVisualStyle">
+   <Setter.Value>
+    <Style>
+     <Setter Property="Control.Template">
+      <Setter.Value>
+       <ControlTemplate><Border CornerRadius="18" BorderThickness="2" BorderBrush="#88808088" Margin="-1"/></ControlTemplate>
+      </Setter.Value>
+     </Setter>
+    </Style>
+   </Setter.Value>
+  </Setter>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="Button">
+     <Grid>
+      <Border CornerRadius="{TemplateBinding Tag}" Background="{TemplateBinding Background}"/>
+      <Border x:Name="hover" CornerRadius="{TemplateBinding Tag}" Background="{TemplateBinding Foreground}" Opacity="0"/>
+      <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="hover" Property="Opacity" Value=".08"/></Trigger>
-      <Trigger Property="IsPressed" Value="True"><Setter TargetName="hover" Property="Opacity" Value=".18"/></Trigger>
-      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="ring" Property="Opacity" Value=".7"/></Trigger>
-      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".46"/></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter TargetName="hover" Property="Opacity" Value=".14"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".44"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
+ <Style x:Key="CardButton" TargetType="Button">
+  <Setter Property="Cursor" Value="Hand"/>
+  <Setter Property="Background" Value="Transparent"/>
+  <Setter Property="BorderThickness" Value="0"/>
+  <Setter Property="Padding" Value="0"/>
+  <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+  <Setter Property="FocusVisualStyle">
+   <Setter.Value>
+    <Style>
+     <Setter Property="Control.Template">
+      <Setter.Value>
+       <ControlTemplate><Border CornerRadius="18" BorderThickness="2" BorderBrush="#88808088" Margin="-1"/></ControlTemplate>
+      </Setter.Value>
+     </Setter>
+    </Style>
+   </Setter.Value>
+  </Setter>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="Button">
+     <Grid>
+      <Border CornerRadius="{TemplateBinding Tag}" Background="{TemplateBinding Background}"/>
+      <Border x:Name="hover" CornerRadius="{TemplateBinding Tag}" Background="{TemplateBinding Foreground}" Opacity="0"/>
+      <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+     </Grid>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="hover" Property="Opacity" Value=".045"/></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter TargetName="hover" Property="Opacity" Value=".09"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".44"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
+ <Style x:Key="NavButton" TargetType="Button">
+  <Setter Property="Cursor" Value="Hand"/>
+  <Setter Property="Background" Value="Transparent"/>
+  <Setter Property="BorderThickness" Value="0"/>
+  <Setter Property="Padding" Value="12,0"/>
+  <Setter Property="HorizontalContentAlignment" Value="Left"/>
+  <Setter Property="FocusVisualStyle" Value="{StaticResource PillFocus}"/>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="Button">
+     <Grid ClipToBounds="True">
+      <Border CornerRadius="{TemplateBinding Tag}" Background="{TemplateBinding Background}"/>
+      <Border x:Name="hover" CornerRadius="{TemplateBinding Tag}" Background="{TemplateBinding Foreground}" Opacity="0"/>
+      <Border x:Name="press" CornerRadius="{TemplateBinding Tag}" Background="{TemplateBinding Foreground}" Opacity="0"/>
+      <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+     </Grid>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+       <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="hover" Storyboard.TargetProperty="Opacity" To=".06" Duration="0:0:0.10"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+       <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+      </Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter TargetName="press" Property="Opacity" Value=".08"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".40"/></Trigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
    </Setter.Value>
@@ -26,15 +200,14 @@
  <Style x:Key="SwitchButton" TargetType="Button">
   <Setter Property="Cursor" Value="Hand"/>
   <Setter Property="Background" Value="Transparent"/>
+  <Setter Property="BorderThickness" Value="0"/>
   <Setter Property="Padding" Value="0"/>
   <Setter Property="FocusVisualStyle">
    <Setter.Value>
     <Style>
      <Setter Property="Control.Template">
       <Setter.Value>
-       <ControlTemplate>
-        <Border Width="58" Height="38" CornerRadius="19" BorderThickness="2" BorderBrush="#7000A87E" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-       </ControlTemplate>
+       <ControlTemplate><Border Width="54" Height="34" CornerRadius="17" BorderThickness="2" BorderBrush="#88808088" HorizontalAlignment="Center" VerticalAlignment="Center"/></ControlTemplate>
       </Setter.Value>
      </Setter>
     </Style>
@@ -45,12 +218,12 @@
     <ControlTemplate TargetType="Button">
      <Grid Background="Transparent">
       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-      <Border x:Name="hover" Width="52" Height="32" CornerRadius="16" Background="{TemplateBinding Foreground}" Opacity="0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      <Border x:Name="hover" Width="46" Height="26" CornerRadius="13" Background="{TemplateBinding Foreground}" Opacity="0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
      </Grid>
      <ControlTemplate.Triggers>
-      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="hover" Property="Opacity" Value=".10"/></Trigger>
-      <Trigger Property="IsPressed" Value="True"><Setter TargetName="hover" Property="Opacity" Value=".18"/></Trigger>
-      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".46"/></Trigger>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="hover" Property="Opacity" Value=".09"/></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter TargetName="hover" Property="Opacity" Value=".16"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".42"/></Trigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
    </Setter.Value>
@@ -59,39 +232,63 @@
  <Style x:Key="LinkButton" TargetType="Button">
   <Setter Property="Cursor" Value="Hand"/>
   <Setter Property="Background" Value="Transparent"/>
+  <Setter Property="BorderThickness" Value="0"/>
   <Setter Property="Padding" Value="0"/>
   <Setter Property="HorizontalContentAlignment" Value="Left"/>
+  <Setter Property="FocusVisualStyle">
+   <Setter.Value>
+    <Style>
+     <Setter Property="Control.Template">
+      <Setter.Value>
+       <ControlTemplate><Border CornerRadius="4" BorderThickness="1.5" BorderBrush="#88808088" Margin="-3,-2"/></ControlTemplate>
+      </Setter.Value>
+     </Setter>
+    </Style>
+   </Setter.Value>
+  </Setter>
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
      <Grid Background="Transparent">
       <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
       <Border x:Name="underline" Height="1.5" Background="{TemplateBinding Foreground}" VerticalAlignment="Bottom" Opacity="0" Margin="0,0,0,1"/>
-      <Border x:Name="ring" CornerRadius="4" BorderThickness="1.5" BorderBrush="{TemplateBinding Foreground}" Opacity="0" Margin="-3,-2"/>
      </Grid>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="underline" Property="Opacity" Value=".75"/></Trigger>
       <Trigger Property="IsPressed" Value="True"><Setter TargetName="underline" Property="Opacity" Value="1"/><Setter Property="Opacity" Value=".75"/></Trigger>
-      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="ring" Property="Opacity" Value=".65"/></Trigger>
-      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".46"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".42"/></Trigger>
      </ControlTemplate.Triggers>
     </ControlTemplate>
    </Setter.Value>
   </Setter>
  </Style>
  <Style TargetType="ScrollBar">
-  <Setter Property="Width" Value="9"/>
+  <Setter Property="Width" Value="6"/>
+  <Setter Property="Background" Value="Transparent"/>
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="ScrollBar">
-     <Track x:Name="PART_Track" IsDirectionReversed="true" Orientation="Vertical">
-      <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0"/></Track.DecreaseRepeatButton>
-      <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Margin="2" CornerRadius="4" Background="#70729384"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
-      <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0"/></Track.IncreaseRepeatButton>
-     </Track>
+     <Grid Background="Transparent">
+      <Track x:Name="PART_Track" IsDirectionReversed="true" Orientation="Vertical">
+       <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0"/></Track.DecreaseRepeatButton>
+       <Track.Thumb>
+        <Thumb>
+         <Thumb.Template>
+          <ControlTemplate TargetType="Thumb">
+           <Border x:Name="bar" Margin="1,3" CornerRadius="2" Background="#36808088"/>
+           <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bar" Property="Background" Value="#70808088"/></Trigger>
+            <Trigger Property="IsDragging" Value="True"><Setter TargetName="bar" Property="Background" Value="#A0606068"/></Trigger>
+           </ControlTemplate.Triggers>
+          </ControlTemplate>
+         </Thumb.Template>
+        </Thumb>
+       </Track.Thumb>
+       <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0"/></Track.IncreaseRepeatButton>
+      </Track>
+     </Grid>
     </ControlTemplate>
    </Setter.Value>
   </Setter>
  </Style>
 </ResourceDictionary>
-

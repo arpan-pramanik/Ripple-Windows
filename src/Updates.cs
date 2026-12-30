@@ -15,6 +15,7 @@ partial class RippleWindows {
     Timer releaseTimer;
     string available,updateError;
     bool updating;
+    bool updateDismissed;
     Border updateBar;
     FrameworkElement body;
 
@@ -36,31 +37,70 @@ partial class RippleWindows {
 
     void ShowBody(FrameworkElement content) {
         body=content;
-        var shell=new DockPanel{Background=B(bg)};
-        updateBar=new Border();
-        DockTop(shell,updateBar);
-        shell.Children.Add(body);
-        Content=shell;
+        Content=content;
         RefreshUpdateBar();
     }
 
     void RefreshUpdateBar() {
-        if(page=="Repair" || updateBar==null || available==null)return;
+        if(updateBar==null)return;
+        bool shouldShow=!(page=="Repair" || page=="Welcome" || available==null || (updateDismissed && !updating));
+        if(!shouldShow){
+            if(updateBarVisible && motion && updateBar.Child!=null){
+                updateBarVisible=false;
+                updateBar.IsEnabled=false;
+                AnimateDouble(updateBar,updateBar,OpacityProperty,0.0,MotionQuick,ExitEase,delegate {
+                    if(!updateBarVisible){
+                        updateBar.Child=null;
+                        updateBar.Visibility=Visibility.Collapsed;
+                        updateBar.IsEnabled=true;
+                    }
+                });
+            } else {
+                updateBarVisible=false;
+                updateBar.BeginAnimation(OpacityProperty,null);
+                updateBar.Opacity=1;
+                updateBar.Child=null;
+                updateBar.Visibility=Visibility.Collapsed;
+                updateBar.IsEnabled=true;
+            }
+            if(body!=null) body.IsEnabled=true;
+            return;
+        }
+        bool justAppeared=!updateBarVisible;
+        updateBarVisible=true;
+        updateBar.IsEnabled=true;
+        updateBar.Visibility=Visibility.Visible;
         var row=new DockPanel();
-        string label=updating?"Downloading and verifying…":updateError??("Update available   ·   Ripple Windows "+available);
-        if(!updating) {
+        if(!updating){
+            var actions=Stack(true);
             var button=Btn("Update now",BeginUpdate,"\uE896",true);
             button.IsEnabled=!busy && !authBusy && !changing && !IsAdmin;
-            Right(row,button);
-            if(IsAdmin) label="Update available. Reopen Ripple without administrator rights to update.";
-            else if(busy || changing || authBusy) label="Update available after the current task finishes.";
+            actions.Children.Add(button);
+            var dismiss=Tool("Dismiss","\uE711",()=>{ updateDismissed=true; RefreshUpdateBar(); });
+            dismiss.Margin=new Thickness(6,0,0,0);
+            actions.Children.Add(dismiss);
+            Right(row,Gap(actions,0,0,12,0));
+        } else if(!updateHandoff)Right(row,StopButton());
+        row.Children.Add(Gap(BadgeIcon("\uE896",0,36),0,0,0,12));
+        var info=Stack();
+        string heading=updating?"Updating Ripple Windows":updateError!=null?"Update failed":"Update available";
+        string detail=updating?"Downloading and verifying "+available+"...":updateError??("Ripple Windows "+available+" is ready to install.");
+        if(!updating && IsAdmin) detail="Reopen Ripple without administrator rights to update.";
+        else if(!updating && (busy || changing || authBusy)) detail="Available once the current task finishes.";
+        info.Children.Add(Text(heading,14,ink,true));
+        info.Children.Add(Gap(Text(detail,12,sub),1,0));
+        if(updating) info.Children.Add(Gap(ProgressIndicator(),6,0));
+        row.Children.Add(info);
+        updateBar.Child=Box(surface,ShapeXL,row,14,10);
+        updateBar.Margin=new Thickness(0,0,12,12);
+        if(justAppeared && motion){
+            updateBar.Opacity=0.0;
+            AnimateDouble(updateBar,updateBar,OpacityProperty,1.0,MotionShort,EnterEase);
+        } else {
+            updateBar.BeginAnimation(OpacityProperty,null);
+            updateBar.Opacity=1.0;
         }
-        var title=Text(label,15,ink,true);
-        title.VerticalAlignment=VerticalAlignment.Center;
-        row.Children.Add(Gap(title,6,6,8,12));
-        updateBar.Child=Box(tone,22,row,12,6);
-        updateBar.Margin=new Thickness(16,12,16,0);
-        body.IsEnabled=!updating;
+        if(body!=null) body.IsEnabled=!updating;
     }
 
     static string GitHub(string args,string dir) {
@@ -150,6 +190,7 @@ partial class RippleWindows {
                 if(tag==null)return;
                 Dispatcher.BeginInvoke(new Action(delegate {
                     if(updating)return;
+                    if(available!=tag) updateDismissed=false;
                     available=tag;
                     RefreshUpdateBar();
                 }));
@@ -160,7 +201,7 @@ partial class RippleWindows {
 
     void BeginUpdate(){
         if(page=="Repair" || updating || busy || changing || authBusy || IsAdmin || available==null)return;
-        updating=true;
+        ResetStop();updating=true;
         RefreshUpdateBar();
         string tag=available;
         ThreadPool.QueueUserWorkItem(delegate {
@@ -171,12 +212,13 @@ partial class RippleWindows {
                 string original=typeof(RippleWindows).Assembly.Location;
                 bool installed=Installed(original);
                 Fetch(dir,tag,"update.txt",4096);
-                var record=ReadRecord(dir,tag);
+                CheckStop();var record=ReadRecord(dir,tag);
                 string file=AssetName(tag,installed);
                 Fetch(dir,tag,file,32*1024*1024);
                 VerifyFile(Path.Combine(dir,file),record[installed?1:2]);
                 string helper=Path.Combine(dir,"Apply.exe");
-                File.Copy(original,helper);
+                Dispatcher.Invoke(new Action(()=>{if(!stopSignal.WaitOne(0)){updateHandoff=true;RefreshUpdateBar();}}));
+                CheckStop();File.Copy(original,helper);
                 string target=Convert.ToBase64String(Encoding.UTF8.GetBytes(original));
                 Process.Start(new ProcessStartInfo(helper,"--apply-update "+Process.GetCurrentProcess().Id+" "+tag+" "+target){
                     UseShellExecute=false,WorkingDirectory=dir
@@ -186,7 +228,7 @@ partial class RippleWindows {
                 Debug.WriteLine(ex.Message);
                 Dispatcher.BeginInvoke(new Action(delegate{
                     updating=false;
-                    updateError="Couldn’t download or verify the update. Check your connection and release access.";
+                    updateError=stopSignal.WaitOne(0)?null:"Couldn’t download or verify the update. Check your connection and release access.";
                     RefreshUpdateBar();
                 }));
             }

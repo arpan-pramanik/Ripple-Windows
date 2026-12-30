@@ -205,7 +205,7 @@ try {
     $invoke = (Get-Command Invoke-SystemStage).Definition.Replace('-Verb RunAs','-Verb Open').Replace('$exe = "$win\System32\WindowsPowerShell\v1.0\powershell.exe"','$exe = "$PSHOME\powershell.exe"').Replace('-WorkingDirectory "$win\System32"','-WorkingDirectory $rootTest')
     if ($invoke.Contains('RunAs')) { throw 'Elevation disabled in tests' }
     & ([scriptblock]::Create($invoke))
-    $summary = [IO.File]::ReadAllText("$rootTest\Logs\Wisor-$runId.log")
+    $summary = [IO.File]::ReadAllText("$rootTest\Logs\Ripple Windows-$runId.log")
     Check (!$script:issues -and $summary -match '(?s)DISM.exe.*sfc.exe') 'child log and repair order'
     Check (([regex]::Matches($summary,'Progress 45%')).Count -eq 2 -and $script:percent -eq 100) 'both live repair output formats decoded'
     Check (![IO.File]::Exists("$rootTest\Prefetch\PROGRAM.EXE-1234ABCD.pf") -and [IO.File]::Exists("$rootTest\Prefetch\other.pf")) 'Prefetch names filtered'

@@ -21,7 +21,9 @@ partial class RippleWindows {
         }
     }
     void Click(string label){
-        var b=Buttons((UIElement)Content).First(x=>AutomationProperties.GetName(x)==label);
+        var root=(FrameworkElement)Content;
+        if(root.ActualWidth<=0){ root.Measure(new Size(1080,740)); root.Arrange(new Rect(0,0,1080,740)); root.UpdateLayout(); }
+        var b=Buttons(root).First(x=>AutomationProperties.GetName(x)==label);
         if(!b.IsEnabled)throw new Exception("Button unexpectedly disabled: "+label);
         b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
@@ -126,6 +128,12 @@ partial class RippleWindows {
         rejected=false;
         try{CheckFolder(source,source+@"\nested");}catch(IOException){rejected=true;}
         Check(rejected,"reject recursive media copy");
+        var transaction=new MediaCopy();
+        string temp=source+"-cancel";
+        transaction.Tree(source,temp);
+        File.WriteAllText(Path.Combine(temp,"unrelated.txt"),"keep");
+        transaction.Rollback(x=>{});
+        Check(!Directory.Exists(Path.Combine(temp,"nested"))&&File.Exists(Path.Combine(temp,"unrelated.txt")),"media rollback keeps unrelated files");
         string target=source+"-media";
         Directory.CreateDirectory(target);
         t.setupName="TEST-PC";
@@ -135,10 +143,37 @@ partial class RippleWindows {
             File.ReadAllText(Path.Combine(media,@"Ripple\My settings.ripple"))==json &&
             Directory.GetFiles(Path.Combine(media,"Ripple")).Length==5 && !File.Exists(Path.Combine(source,"Autounattend.xml")),
             "setup folder includes only the requested extras and portable files");
-        CopyTree(source,source+"-output");
+        new MediaCopy().Tree(source,source+"-output");
         rejected=false;
-        try{CopyTree(source,source+"-output");}catch(IOException){rejected=true;}
+        try{new MediaCopy().Tree(source,source+"-output");}catch(IOException){rejected=true;}
         Check(rejected && File.ReadAllText(source+"-output"+@"\nested\sample.txt")=="data" && File.Exists(source+@"\nested\sample.txt"),"copy media without replacing files");
+    }
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    static extern int DwmGetWindowAttribute(IntPtr hwnd,int attr,out int data,int size);
+    static void CheckTitleAndLayout(){
+        var app=new RippleWindows();
+        app.motion=false;
+        var handle=new System.Windows.Interop.WindowInteropHelper(app).EnsureHandle();
+        foreach(bool night in new[]{true,false}){
+            app.FollowTheme(night);
+            bool applied=app.TintCaption(app);
+            if(!SystemParameters.HighContrast&&Environment.OSVersion.Version.Build>=22000)
+                Check(applied,night?"Windows accepted the dark title bar":"Windows accepted the light title bar");
+            int caption;
+            if(!SystemParameters.HighContrast && DwmGetWindowAttribute(handle,35,out caption,4)==0){
+                Check(caption==ColorRef(B(app.bg)),night?"dark window caption matches page":"light window caption matches page");
+            }
+        }
+        var log=new StringBuilder();
+        foreach(string name in new[]{"Overview","Tune","Get apps","Activity","Profiles"}){
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            app.Draw(name);
+            var root=(FrameworkElement)app.Content;
+            root.Measure(new Size(1100,796));root.Arrange(new Rect(0,0,1100,796));root.UpdateLayout();
+            log.AppendLine(name+" layout (ms) "+watch.ElapsedMilliseconds);
+        }
+        File.WriteAllText(@"build\layout-times.txt",log.ToString());
+        app.Close();
     }
     static int Tests(){
         File.WriteAllText(@"build\results.txt","");
@@ -147,9 +182,22 @@ partial class RippleWindows {
         string future="v"+new Version(current.Major,current.Minor,current.Build+1)+"-beta";
         Check(NewerRelease(tag+"\n"+future+"\nv0.0.1")==future,"highest newer release");
         Check(NewerRelease(tag+"\nv0.0.1\nv999.0.0/evil")==null,"ignore old and malformed tags");
+        var stopping=new RippleWindows();
+        stopping.motion=false;stopping.busy=stopping.changing=stopping.repairing=true;
+        stopping.Draw("Repair");stopping.RenderPage("RepairRunning");
+        stopping.Click("Cancel");
+        Check(stopSignal.WaitOne(0),"cancel signals both processes");
+        stopping.gotDone=true;stopping.Finish(0);
+        Check(!stopping.restartPending&&!stopping.repairing&&!stopping.busy&&stopping.cancelled,"cancelled repair cannot start a countdown");
+        var stopLines=new List<string>();
+        int stoppedCode=Execute(stopping.Plan("scan"),stopLines.Add);
+        Check(stoppedCode==3 && stopLines.Any(x=>x.StartsWith("CANCELLED|")) && !stopLines.Any(x=>x.StartsWith("DONE|")),"read-only scan stops through the engine");
+        stopping.ResetStop();
+        Check(!stopSignal.WaitOne(0),"next run clears cancellation");
         TestTools();
         TestUpdater(future);
         var w=new RippleWindows();
+        Check(w.paletteName=="sakura" && w.themeMode=="light" && !w.dark,"defaults to sakura light look");
         Check(AllowedJobs(w.Plan("scan")).Count==0 && AllowedJobs(w.Plan("restore")).Count==0,"account work stays local");
         Check(AllowedJobs(w.Plan("apply")).SequenceEqual(new[]{1,2}) && AllowedJobs(w.Plan("repair")).SequenceEqual(new[]{5}),"system requests match the reviewed plan");
         bool rejected=false;
@@ -191,11 +239,34 @@ partial class RippleWindows {
         var welcomeButtons=Buttons((UIElement)w.Content).Select(x=>AutomationProperties.GetName(x)).ToList();
         Check(welcomeButtons.Contains("Continue offline") && welcomeButtons.Contains("Sign in with Google"),
               "first launch works without Google setup");
+        Func<bool> entryEnabled=()=>Buttons((UIElement)w.Content).Where(b=>new[]{"Continue offline","Sign in with Google"}.Contains(AutomationProperties.GetName(b))).All(b=>b.IsEnabled);
+        Check(w.termsChoice.IsChecked==false&&!entryEnabled()&&!w.HasConsent(),"terms are opt-in before entry");
+        w.StartSignIn();w.ContinueOffline();
+        Check(!w.authBusy&&!w.started&&!w.account.HasDecided,"unchecked terms block both entry paths");
+        w.termsChoice.IsChecked=true;
+        Check(entryEnabled()&&w.accepted,"agreement enables both buttons");
+        w.termsChoice.IsChecked=false;
+        Check(!entryEnabled()&&!w.accepted,"withdrawing the tick blocks entry");
+        w.account=new AccountState{mode="offline",terms="older"};
+        Check(!w.HasConsent(),"changed terms require consent again");
+        w.account.terms=TermsRevision;
+        w.account=GoogleAuthService.DecodeAccount(GoogleAuthService.EncodeAccount(w.account));
+        Check(w.HasConsent(),"agreement revision survives profile reload");
+        w.account=new AccountState();
+        Check(GoogleAuthService.DecodeAccount("{\"mode\":\"offline\",\"terms\":\""+TermsRevision+"\"}").terms=="","legacy plaintext cannot confirm the current terms");
+        Check(LogFolderCandidates().All(x=>x.EndsWith(@"Ripple Windows\Logs")),"log locations use the app name");
         w.RenderPage("WelcomeFull");
         w.FollowTheme(true);
         w.RenderPage("WelcomeDark",810,525);
         w.FollowTheme(WindowsDark());
         w.account=new AccountState{mode="offline"};
+        w.railCollapsed=true;w.railPinned=true;
+        w.Draw("Overview");w.RenderPage("CompactRail",800,480);
+        var keptMain=w.mainColumn;
+        Check(w.railBorder.Width==64 && w.railNavButtons.All(b=>b.Width==28) && w.railFootCollapsed.Visibility==Visibility.Visible,"collapsed rail geometry and icons aligned");
+        w.ToggleRail();
+        Check(ReferenceEquals(w.mainColumn,keptMain) && w.railBorder.Width==224 && w.railNavButtons.All(b=>b.Width==188) && w.railFootExpanded.Visibility==Visibility.Visible,"rail expands in place without rebuilding page");
+        w.railPinned=false;
         w.Draw("Overview");w.RenderPage("Compact",800,480);
         Check(Buttons((UIElement)w.Content).Any(x=>AutomationProperties.GetName(x)=="Sign in"),"offline sidebar sign-in button");
         int code=Execute(w.Plan("scan"),w.Receive);
@@ -214,9 +285,10 @@ partial class RippleWindows {
         Check(w.scanned&&w.windowsBuild>=10240,"received scan and Windows build");
         Check(!w.apps.Any(x=>x.Used&&x.chosen),"used apps default to kept");
         Check(!w.hide.Any(x=>x),"appearance defaults unchanged");
-        Check(w.dark==WindowsDark(),"follows Windows app mode on startup");
-        w.FollowTheme(false);
-        Check(!Buttons((UIElement)w.Content).Any(x=>AutomationProperties.GetName(x).Contains("colors")),"no manual theme controls");
+        w.SetThemeMode("system");
+        Check(w.dark==WindowsDark(),"system mode follows Windows app mode");
+        w.SetThemeMode("light");
+        w.SetPalette("sakura");
         w.available=future;
         w.RefreshUpdateBar();
         w.RenderPage("UpdateAvailable");
@@ -226,6 +298,17 @@ partial class RippleWindows {
         w.busy=false;w.available=null;w.Draw("Overview");
         w.RenderPage("Overview");
         w.Click("Appearance");w.RenderPage("Appearance");
+        Check(Buttons((UIElement)w.Content).Any(x=>AutomationProperties.GetName(x)=="Sakura") &&
+              Buttons((UIElement)w.Content).Any(x=>AutomationProperties.GetName(x)=="Mint") &&
+              Buttons((UIElement)w.Content).Any(x=>AutomationProperties.GetName(x)=="Mono") &&
+              Buttons((UIElement)w.Content).Any(x=>AutomationProperties.GetName(x)=="Light") &&
+              Buttons((UIElement)w.Content).Any(x=>AutomationProperties.GetName(x)=="Dark") &&
+              Buttons((UIElement)w.Content).Any(x=>AutomationProperties.GetName(x)=="System"),"look palette and mode options exist");
+        w.Click("Mint");w.RenderPage("MintAppearance");
+        Check(w.paletteName=="mint","switches palette to mint");
+        w.Click("Mono");w.Click("Dark");w.RenderPage("MonoDark");
+        Check(w.paletteName=="mono" && w.dark,"switches palette to mono dark");
+        w.Click("Sakura");w.Click("Light");
         w.Click("Disable Transparency off");
         Check(w.hide[0]&&w.Plan("apply").Contains("\"visuals\":[1]"),"appearance switch changes plan");
         w.Click("Apps");w.RenderPage("Apps");
@@ -295,12 +378,33 @@ partial class RippleWindows {
         Check(w.percent==42,"live repair output");
         w.RenderPage("Progress");
         Check(w.track.Width>250 && w.track.Width<410,"progress bar follows layout");
+        Check(w.activeProgress!=null && !w.activeProgress.IsRenderHooked,"progress loop suspends when reduced motion is enabled");
+        double s0,e0,s1,e1,s2,e2;
+        LinearProgressBar.ComputeIndeterminateSpan(0.24,out s0,out e0);
+        LinearProgressBar.ComputeIndeterminateSpan(0.76,out s1,out e1);
+        LinearProgressBar.ComputeIndeterminateSpan(0.95,out s2,out e2);
+        Check(s0==0 && e0>0.55 && e1==1.0 && s1>0.65 && s2==1.0 && e2==1.0,"loading bar expands forward and contracts at right end");
+        w.activeProgress.ForceSample(0.28,-1);
+        w.RenderPage("ProgressIndeterminate");
+        w.activeProgress.ForceSample(0.78,-1);
+        w.RenderPage("LoadingContracting");
+        w.activeProgress.ForceSample(0,42);
+        w.FollowTheme(false);w.RenderPage("ProgressLight");
+        w.FollowTheme(true);
+        // Verify theme change preserves active page, scroll, and selections without replaying entrance.
+        w.Draw("Appearance");
+        w.SetPalette("mint");
+        Check(w.page=="Appearance" && w.paletteName=="mint" && w.hide[0],"theme change preserves page and choices");
+        w.SetPalette("sakura");
         w.changing=w.busy=false;
         w.Draw("Overview");w.RenderPage("DarkOverview");
         w.changing=w.busy=true;w.page="Activity";
         w.Receive("BLOCKED|No restore point was created.");w.Finish(2);
         Check(w.scanned && !w.complete && w.blocked && !w.busy && w.transcript.ToString().Contains("[FAILED]"),"blocked restore point allows review and marks failure");
         w.RenderPage("Blocked");
+        CheckTitleAndLayout();
+        // Reset persisted test look back to Sakura + Light.
+        w.SetPalette("sakura");w.SetThemeMode("light");
         try { if (File.Exists(testLogToClean)) File.Delete(testLogToClean); } catch(Exception) { }
         return 0;
     }

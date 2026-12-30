@@ -11,6 +11,7 @@ using System.Web.Script.Serialization;
 
 class AccountState {
     public string mode = ""; // "google", "offline", or "" (first launch)
+    public string terms = "";
     public string name = "";
     public string email = "";
     public bool HasDecided { get { return mode == "google" || mode == "offline"; } }
@@ -31,23 +32,24 @@ class AccountState {
 }
 
 class GoogleOAuthConfig {
-    // Keep Google credentials on this PC. Load reads oauth.json below.
+    // Prefer the Windows-protected copy when one is configured.
     public const string DefaultClientId = "";
     public const string DefaultClientSecret = "";
     public string clientId = DefaultClientId;
     public string clientSecret = DefaultClientSecret;
     public static GoogleOAuthConfig Load() {
         var cfg = new GoogleOAuthConfig();
-        string[] candidates = new string[] {
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Wisor", "oauth.json")
-        };
+        string dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Ripple Windows");
+        string[] candidates={Path.Combine(dir,"oauth.dat"),Path.Combine(dir,"oauth.json")};
         foreach (string path in candidates) {
             try {
                 if (!File.Exists(path) || new FileInfo(path).Length > 65536) continue;
                 if ((File.GetAttributes(Path.GetDirectoryName(path)) & FileAttributes.ReparsePoint) != 0) continue;
                 var attr = File.GetAttributes(path);
                 if ((attr & FileAttributes.ReparsePoint) != 0) continue;
-                string json = File.ReadAllText(path, Encoding.UTF8);
+                string json = path.EndsWith(".dat",StringComparison.OrdinalIgnoreCase)
+                    ? Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(path),null,DataProtectionScope.CurrentUser))
+                    : File.ReadAllText(path, Encoding.UTF8);
                 var data = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
                 if (data == null) continue;
                 string id = GetString(data, "clientId");
@@ -71,13 +73,13 @@ class GoogleOAuthConfig {
 }
 
 class GoogleAuthService {
-    static readonly byte[] Entropy = Encoding.UTF8.GetBytes("Wisor-Desktop-Auth-v0.0.3");
+    static readonly byte[] Entropy = Encoding.UTF8.GetBytes("Ripple Windows Desktop Profile 1");
     HttpListener activeListener;
     readonly object sync = new object();
     volatile bool cancelled;
 
     public static string AccountFilePath {
-        get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Wisor", "account.json"); }
+        get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ripple Windows", "account.json"); }
     }
 
     public static AccountState LoadAccount() {
@@ -122,7 +124,7 @@ class GoogleAuthService {
 
     internal static string EncodeAccount(AccountState state) {
         var serializer = new JavaScriptSerializer();
-        byte[] data = Encoding.UTF8.GetBytes(serializer.Serialize(new {state.mode,state.name,state.email}));
+        byte[] data = Encoding.UTF8.GetBytes(serializer.Serialize(new {state.mode,state.name,state.email,state.terms}));
         byte[] encrypted = ProtectedData.Protect(data, Entropy, DataProtectionScope.CurrentUser);
         return serializer.Serialize(new {profile=Convert.ToBase64String(encrypted)});
     }
@@ -131,11 +133,14 @@ class GoogleAuthService {
         var serializer = new JavaScriptSerializer();
         var fields = serializer.Deserialize<Dictionary<string,object>>(raw);
         // Earlier versions saved plain profile fields. Ignore any old token.
-        if (fields != null && fields.ContainsKey("profile")) {
+        bool encrypted=fields!=null&&fields.ContainsKey("profile");
+        if (encrypted) {
             byte[] data = Convert.FromBase64String((string)fields["profile"]);
             raw = Encoding.UTF8.GetString(ProtectedData.Unprotect(data,Entropy,DataProtectionScope.CurrentUser));
         }
-        return serializer.Deserialize<AccountState>(raw) ?? new AccountState();
+        var account=serializer.Deserialize<AccountState>(raw) ?? new AccountState();
+        if(!encrypted)account.terms="";
+        return account;
     }
 
     public static string Base64Url(byte[] bytes) {
@@ -205,8 +210,12 @@ class GoogleAuthService {
         throw last ?? new InvalidOperationException("Could not open a local sign-in listener.");
     }
 
+    public void Prepare(){cancelled=false;}
+    void CheckCancellation(){
+        if(cancelled)throw new OperationCanceledException("Sign-in cancelled.");
+    }
     public AccountState SignIn(Action<string> status) {
-        cancelled = false;
+        CheckCancellation();
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
         var cfg = GoogleOAuthConfig.Load();
         if (String.IsNullOrWhiteSpace(cfg.clientId) || String.IsNullOrWhiteSpace(cfg.clientSecret))
@@ -221,6 +230,7 @@ class GoogleAuthService {
             string expectedState = CreateState();
             string authUrl = BuildAuthUrl(cfg.clientId, redirectUri, challenge, expectedState);
             if (status != null) status("Opening Google sign-in in your browser…");
+            CheckCancellation();
             Process.Start(new ProcessStartInfo(authUrl) { UseShellExecute = true });
             if (status != null) status("Waiting for Google sign-in…");
 
@@ -239,22 +249,24 @@ class GoogleAuthService {
             string oauthError = ctx.Request.QueryString["error"];
 
             if (!String.IsNullOrEmpty(oauthError)) {
-                SendBrowserPage(ctx.Response, false, "Sign-in was not completed", "You can close this tab and return to Ripple Windows.");
+                SendBrowserPage(ctx.Response, false, "Sign-in cancelled", "You can close this tab and try again in Ripple Windows.");
                 throw new InvalidOperationException(oauthError == "access_denied"
                     ? "Google sign-in was cancelled in the browser."
                     : "Google returned an error: " + oauthError);
             }
             if (String.IsNullOrEmpty(code) || !ConstantEquals(returnedState, expectedState)) {
-                SendBrowserPage(ctx.Response, false, "Sign-in verification failed", "Please close this tab and try again from Ripple Windows.");
+                SendBrowserPage(ctx.Response, false, "Sign-in failed", "You can close this tab and try again in Ripple Windows.");
                 throw new InvalidOperationException("Google sign-in response could not be verified.");
             }
-            SendBrowserPage(ctx.Response, true, "You're signed in to Ripple Windows", "You can close this tab and return to the app.");
+            SendBrowserPage(ctx.Response, true, "Return to Ripple Windows", "You can close this tab and check the result in the app.");
+            CheckCancellation();
 
             if (status != null) status("Finishing sign-in…");
             var tokens = ExchangeCode(cfg, code, redirectUri, verifier);
             string accessToken = GetField(tokens, "access_token");
             if (String.IsNullOrEmpty(accessToken)) throw new InvalidOperationException("Google did not return an access token.");
 
+            CheckCancellation();
             var profile = FetchUserInfo(accessToken);
             string email = GetField(profile, "email");
             if (String.IsNullOrEmpty(email)) throw new InvalidOperationException("Could not read your Google account email.");
@@ -264,7 +276,8 @@ class GoogleAuthService {
                 email = email,
                 name = GetField(profile, "name")
             };
-            SaveAccount(account);
+            account.terms=RippleWindows.TermsRevision;
+            CheckCancellation();
             return account;
         } finally {
             lock (sync) {
@@ -338,21 +351,17 @@ class GoogleAuthService {
     }
 
     static void SendBrowserPage(HttpListenerResponse response, bool ok, string title, string detail) {
-        string accent = ok ? "#006B50" : "#963622";
-        string tint = ok ? "#BDF4DF" : "#FFDCC8";
-        string symbol = ok ? "&#10003;" : "!";
         string safeTitle = WebUtility.HtmlEncode(title);
         string safeDetail = WebUtility.HtmlEncode(detail);
-        string html = "<!doctype html><html><head><meta charset='utf-8'><title>Ripple Windows</title>"
-            + "<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;"
-            + "font-family:'Segoe UI',system-ui,sans-serif;background:#EFF7F3;color:#13241E}"
-            + ".card{background:#FAFFFC;border-radius:28px;padding:36px 40px;max-width:420px;text-align:center;"
-            + "box-shadow:0 8px 28px rgba(0,107,80,.08)}"
-            + ".badge{width:56px;height:56px;border-radius:20px;background:" + tint + ";color:" + accent
-            + ";font-size:28px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 20px}"
-            + "h1{font-size:22px;margin:0 0 10px;font-weight:600}p{font-size:15px;color:#4C635A;margin:0;line-height:1.5}</style>"
-            + "</head><body><div class='card'><div class='badge'>" + symbol + "</div><h1>" + safeTitle + "</h1><p>"
-            + safeDetail + "</p></div></body></html>";
+        string html = "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Ripple Windows</title>"
+            + "<style>:root{color-scheme:light dark;--bg:#FBF5F7;--ink:#23191D;--sub:#605057}"
+            + "@media(prefers-color-scheme:dark){:root{--bg:#161113;--ink:#F2E2E8;--sub:#C5B0B8}}"
+            + "body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;"
+            + "font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--ink);padding:24px}"
+            + "main{text-align:center;max-width:360px}"
+            + "h1{font-size:22px;font-weight:600;margin:0 0 8px;letter-spacing:-0.01em}"
+            + "p{font-size:14px;color:var(--sub);margin:0;line-height:1.5}</style>"
+            + "</head><body><main><h1>" + safeTitle + "</h1><p>" + safeDetail + "</p></main></body></html>";
         byte[] buf = Encoding.UTF8.GetBytes(html);
         response.ContentType = "text/html; charset=utf-8";
         response.ContentLength64 = buf.Length;

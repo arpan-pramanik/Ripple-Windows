@@ -25,6 +25,60 @@ foreach ($mixed in @(@{mode='apply';repair=$true},@{mode='repair';repair=$true;u
     try { Assert-RunPlan ([pscustomobject]$mixed) } catch { $rejected=$true }
     if (!$rejected) {throw 'Mixed repair was accepted'}
 }
+& {
+    function New-TestKey {
+        $obj=[pscustomobject]@{values=@{}}
+        $obj | Add-Member ScriptMethod GetValueNames {return @($this.values.Keys)}
+        $obj | Add-Member ScriptMethod GetValueKind {return 'DWord'}
+        $obj | Add-Member ScriptMethod GetValue {param($name) $this.values[$name]}
+        $obj | Add-Member ScriptMethod SetValue {param($name,$value) $this.values[$name]=$value}
+        $obj | Add-Member ScriptMethod DeleteValue {param($name) $this.values.Remove($name)}
+        $obj | Add-Member ScriptMethod Flush {}
+        $obj | Add-Member ScriptMethod Dispose {}
+        return $obj
+    }
+    $hive=[pscustomobject]@{keys=@{prefs=(New-TestKey);backup=(New-TestKey)}}
+    $hive | Add-Member ScriptMethod OpenSubKey {param($path) $this.keys[$path]}
+    $backupPath='backup'
+    $Undo=$Preview=$false
+    $script:journal=[Collections.Generic.Stack[object]]::new()
+    $prefs=$hive.keys.prefs.values
+    $back=$hive.keys.backup.values
+    $prefs['present']=7
+    $back['prefs|present']='2'
+    Set-Preference prefs present 0
+    Set-Preference prefs added 1
+    if ($prefs.present -ne 0 -or $prefs.added -ne 1 -or $script:journal.Count -ne 2){throw 'Missing undo information'}
+    Undo-RunPreferences
+    if ($prefs.present -ne 7 -or $prefs.ContainsKey('added') -or $back.Count -ne 1 -or $back['prefs|present'] -ne '2'){throw 'Wrong cancellation restore'}
+    $script:journal.Clear()
+    $Undo=$true
+    Set-Preference prefs present 7
+    if ($prefs.present -ne 2 -or $back.Count -ne 0){throw 'Restore fixture failed'}
+    Undo-RunPreferences
+    if ($prefs.present -ne 7 -or $back['prefs|present'] -ne '2'){throw 'Cancelled restore lost its backup'}
+    $Undo=$false
+    $script:journal.Clear()
+    Set-Preference prefs present 8
+    $prefs['present']=99
+    Undo-RunPreferences
+    if ($prefs.present -ne 99){throw 'Reverted a later edit'}
+    $script:issues=$script:changes=0
+    $script:journal.Clear()
+}
+'PASS Cancellation reverses only this run and preserves later changes'
+& {
+    $script:stopSignal=[Threading.ManualResetEvent]::new($false)
+    $script:tools=@()
+    function Run-AdminRepair($tool,$arguments,$emit){$script:tools+=$tool;[void]$script:stopSignal.Set();return $true}
+    $SkipSystemCache=$KeepPrefetch=$true
+    $SkipRepair=$false
+    try {
+        Invoke-SystemStageDirect
+        if(($script:tools -join ',') -ne 'DISM.exe'){throw 'SFC ran after cancellation'}
+    } finally {$script:stopSignal.Dispose();$script:stopSignal=$null}
+}
+'PASS Cancel between repair tools'
 'PASS Mixed repair requests rejected'
 & {
     function Test-IsAdmin {return $true}

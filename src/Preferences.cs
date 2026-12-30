@@ -21,38 +21,64 @@ partial class RippleWindows {
         return query.Trim().Split(' ').All(part=>text.IndexOf(part,StringComparison.OrdinalIgnoreCase)>=0);
     }
     TextBox Field(string label,string value,Action<string> change){
-        var t=new TextBox{Background=B(surface),Foreground=B(ink),CaretBrush=B(primary),BorderThickness=new Thickness(0),
-            Padding=Pad(7,6),FontSize=15,Text=value,MaxLength=180,VerticalContentAlignment=VerticalAlignment.Center};
+        var t=new TextBox{Background=System.Windows.Media.Brushes.Transparent,Foreground=B(ink),CaretBrush=B(primary),BorderThickness=new Thickness(0),
+            Padding=Pad(10,7),FontSize=14,Text=value,MaxLength=180,VerticalContentAlignment=VerticalAlignment.Center};
         AutomationProperties.SetName(t,label);t.ToolTip=label;
         t.TextChanged+=delegate{change(t.Text);};
         return t;
+    }
+    Border OutlinedField(string label,string value,Action<string> change,double width){
+        var input=Field(label,value,change);
+        var frame=new Border{
+            Width=width,Height=38,CornerRadius=new CornerRadius(ShapeM),
+            Background=B(surfaceLowest),BorderBrush=B(outlineVariant),BorderThickness=new Thickness(1),
+            Child=input
+        };
+        input.GotKeyboardFocus+=delegate{ frame.BorderBrush=B(primary); frame.BorderThickness=new Thickness(2); };
+        input.LostKeyboardFocus+=delegate{ frame.BorderBrush=B(outlineVariant); frame.BorderThickness=new Thickness(1); };
+        return frame;
     }
     void Browser(StackPanel p,string hint,IEnumerable<string> groups,string current,Action<string> remember,Action<StackPanel,string,string> fill){
         var results=Stack();
         var chips=new WrapPanel();
         var bar=new DockPanel();
-        var input=Field(hint,"",v=>{results.Children.Clear();fill(results,current,v);});
+        var searchDelay=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(125)};
+        var input=Field(hint,"",v=>{searchDelay.Stop();searchDelay.Start();});
+        searchDelay.Tick+=delegate{searchDelay.Stop();results.Children.Clear();fill(results,current,input.Text);};
+        input.Unloaded+=delegate{searchDelay.Stop();};
+        input.Padding=Pad(6,10);
         var clear=Tool("Clear search","\uE711",()=>{input.Clear();input.Focus();});
+        clear.Visibility=Visibility.Collapsed;
         Right(bar,clear);
-        bar.Children.Add(Gap(Glyph("\uE721",17,sub),0,0,10,6));
+        bar.Children.Add(Gap(Glyph("\uE721",16,sub),0,0,12,4));
         var overlay=new Grid();
         overlay.Children.Add(input);
-        var placeholder=Gap(Text(hint,14,sub),0,0,10);placeholder.IsHitTestVisible=false;
-        input.TextChanged+=delegate{placeholder.Visibility=input.Text.Length==0?Visibility.Visible:Visibility.Collapsed;};
+        var placeholder=Gap(Text(hint,14,sub),0,0,8);placeholder.IsHitTestVisible=false;
+        input.TextChanged+=delegate{
+            bool empty=input.Text.Length==0;
+            placeholder.Visibility=empty?Visibility.Visible:Visibility.Collapsed;
+            clear.Visibility=empty?Visibility.Collapsed:Visibility.Visible;
+        };
         overlay.Children.Add(placeholder);bar.Children.Add(overlay);
-        p.Children.Add(Gap(Box(surface,24,bar,6,2),0,12));
+        var searchBox=new Border{
+            Height=44,CornerRadius=new CornerRadius(ShapeXL),
+            Background=B(surfaceHigh),BorderBrush=B(outlineVariant),BorderThickness=new Thickness(1),
+            Padding=Pad(4,0),Child=bar
+        };
+        input.GotKeyboardFocus+=delegate{ searchBox.BorderBrush=B(primary); searchBox.BorderThickness=new Thickness(2); searchBox.Background=B(surfaceLowest); };
+        input.LostKeyboardFocus+=delegate{ searchBox.BorderBrush=B(outlineVariant); searchBox.BorderThickness=new Thickness(1); searchBox.Background=B(surfaceHigh); };
+        p.Children.Add(Gap(searchBox,0,10));
         Action render=null;
         render=()=>{
-            chips.Children.Clear();
+            searchDelay.Stop();chips.Children.Clear();
             foreach(string name in groups.Distinct()){
                 string item=name;
-                var b=Btn(item,()=>{current=item;remember(item);render();},"",item==current,item!=current);
-                b.Height=32;b.Padding=Pad(13,0);
+                var b=Chip(item,item==current,()=>{current=item;remember(item);render();});
                 chips.Children.Add(Gap(b,0,6,0,6));
             }
-            results.Children.Clear();fill(results,current,input.Text);Enter(results);
+            results.Children.Clear();fill(results,current,input.Text);
         };
-        p.Children.Add(Gap(chips,0,8));p.Children.Add(results);render();
+        p.Children.Add(Gap(chips,0,6));p.Children.Add(results);render();
     }
 
     bool Current(string[] c){
@@ -86,9 +112,11 @@ partial class RippleWindows {
     ).Split('\n').Select(x=>x.Split('|')).ToArray();
 
     void Preferences(StackPanel p){
+        var enabled=new HashSet<string>(choices.Where(Current).Select(c=>c[0]));
         Note(p,"Pick changes to review. Open takes you straight to Windows for options that depend on this PC.");
         Browser(p,"Search settings",new[]{"All","Privacy","Gaming","Performance","Updates","Power","Sound","Notifications","Taskbar","Start","Explorer","Colors","Region","Access"},preferenceGroup,x=>preferenceGroup=x,
             (list,group,q)=>{
+                var groupPanel=Stack();
                 Func<string[],bool> include=c=>(group=="All"||group==c[1]) && Matches(String.Join(" ",c.Skip(1).Take(3)),q);
                 foreach(var c in choices.Where(include)){
                     var item=c;
@@ -96,21 +124,22 @@ partial class RippleWindows {
                     FrameworkElement toggle=supported?Switch("Choose "+c[2],picks.Contains(c[0]),on=>{
                         if(on)picks.Add(item[0]);else picks.Remove(item[0]);return true;
                     },"Apply","Keep"):(FrameworkElement)Text("Newer Windows",12,sub);
-                    list.Children.Add(Row(c[2],c[1]+"  /  "+c[3]+(Current(c)?" Already set.":""),toggle));
+                    groupPanel.Children.Add(Row(c[2],c[1]+"  /  "+c[3]+(enabled.Contains(c[0])?" Already set.":""),toggle));
                 }
                 foreach(var l in links.Where(l=>(group=="All"||group==l[0]) && Matches(String.Join(" ",l),q))){
                     string uri="ms-settings:"+l[3];
-                    list.Children.Add(Row(l[1],l[2],Btn("Open",()=>Open(uri),"",false,true)));
+                    groupPanel.Children.Add(Row(l[1],l[2],Btn("Open",()=>Open(uri),"",false,true)));
                 }
                 if((group=="All"||group=="Performance") && Matches("startup scheduled tasks scripts",q))
-                    list.Children.Add(Row("Scheduled tasks","Review automatic tasks and scripts in Task Scheduler.",Btn("Open",()=>Open(Path.Combine(Environment.SystemDirectory,"taskschd.msc")),"",false,true)));
+                    groupPanel.Children.Add(Row("Scheduled tasks","Review automatic tasks and scripts in Task Scheduler.",Btn("Open",()=>Open(Path.Combine(Environment.SystemDirectory,"taskschd.msc")),"",false,true)));
                 if((group=="All"||group=="Access") && Matches("access user account control UAC notification level",q))
-                    list.Children.Add(Row("User Account Control","Choose when Windows asks before allowing changes.",Btn("Open",()=>Open(Path.Combine(Environment.SystemDirectory,"UserAccountControlSettings.exe")),"",false,true)));
+                    groupPanel.Children.Add(Row("User Account Control","Choose when Windows asks before allowing changes.",Btn("Open",()=>Open(Path.Combine(Environment.SystemDirectory,"UserAccountControlSettings.exe")),"",false,true)));
                 if((group=="All"||group=="Region") && Matches("region language system locale",q))
-                    list.Children.Add(Row("System locale","Open Region and choose the Administrative tab.",Btn("Open",()=>Open(Path.Combine(Environment.SystemDirectory,"intl.cpl")),"",false,true)));
+                    groupPanel.Children.Add(Row("System locale","Open Region and choose the Administrative tab.",Btn("Open",()=>Open(Path.Combine(Environment.SystemDirectory,"intl.cpl")),"",false,true)));
                 if((group=="All"||group=="Power") && Matches("power plan scheme battery",q))
-                    list.Children.Add(Row("Power plans","Choose from the plans installed on this PC.",Btn("Show plans",()=>PowerPlans(list),"",false,true)));
-                if(list.Children.Count==0)Note(list,"Nothing found. Try another category or a shorter search.");
+                    groupPanel.Children.Add(Row("Power plans","Choose from the plans installed on this PC.",Btn("Show plans",()=>PowerPlans(list),"",false,true)));
+                if(groupPanel.Children.Count==0)Note(list,"Nothing found. Try another category or a shorter search.");
+                else { ApplyGroup(groupPanel); list.Children.Add(groupPanel); }
             });
     }
 
@@ -137,17 +166,26 @@ partial class RippleWindows {
             var plans=ParsePlans(SystemTool("powercfg.exe","/list")).ToList();
             if(!plans.Any())throw new IOException("No plans found. Try Power and sleep in Windows Settings.");
             list.Children.Clear();
+            var plansGroup=Stack();
             foreach(var plan in plans){
                 string[] selected=plan;
-                list.Children.Add(Row(plan[1],plan[2]=="*"?"Current power plan":"Available on this PC",
+                plansGroup.Children.Add(Row(plan[1],plan[2]=="*"?"Current power plan":"Available on this PC",
                     plan[2]=="*"?null:Btn("Use plan",()=>Confirm("Switch power plan?",selected[1]+" will take effect immediately. Return here to switch back.","Use plan",()=>{
                         TaskRun("Power plan",log=>{
+                            var previous=ParsePlans(SystemTool("powercfg.exe","/getactivescheme")).Single();
+                            CheckStop();
                             log("Switching to "+selected[1]);
                             SystemTool("powercfg.exe","/setactive "+selected[0]);
                             log("Active plan  "+selected[0]);
+                            if(stopSignal.WaitOne(0)&&ParsePlans(SystemTool("powercfg.exe","/getactivescheme")).Single()[0]==selected[0]){
+                                SystemTool("powercfg.exe","/setactive "+previous[0]);
+                                log("Restored "+previous[1]);
+                            }
                         });
                     }),"",false,true)));
             }
+            ApplyGroup(plansGroup);
+            list.Children.Add(plansGroup);
         }catch(Exception e){MessageBox.Show(this,e.Message,"Power plans");}
     }
 
@@ -200,14 +238,24 @@ partial class RippleWindows {
     }
     void Profiles(StackPanel p){
         Note(p,"Carry your choices to another Windows PC. Profiles never include accounts, app removals or file cleanup.");
-        p.Children.Add(Row("Save my plan",picks.Count+" settings, "+hide.Count(x=>x)+" appearance choices and "+installs.Count+" software selections. Background preference included.",Btn("Save",()=>SaveProfile(false),"",true),"\uE74E"));
-        p.Children.Add(Row("Capture current settings","Save the supported options in Tune that are already active on this account.",Btn("Capture",()=>SaveProfile(true),"",false,true),"\uE81E",1));
-        p.Children.Add(Row("Load a profile","Review settings here and run software installs separately in Get apps.",Btn("Choose file",LoadProfile,"",false,true),"\uE8B7",2));
+        var actions=Stack();
+        actions.Children.Add(Row("Save my plan",
+            Summary(picks.Count,"setting","settings")+", "+Summary(hide.Count(x=>x),"appearance choice","appearance choices")+" and "+Summary(installs.Count,"software selection","software selections")+". Background preference included.",
+            Btn("Save",()=>SaveProfile(false),"",true),"\uE74E",0));
+        actions.Children.Add(Row("Capture current settings","Save the supported options in Tune that are already active on this account.",Btn("Capture",()=>SaveProfile(true),"",false,true),"\uE81E",1));
+        actions.Children.Add(Row("Load a profile","Review settings here and run software installs separately in Get apps.",Btn("Choose file",LoadProfile,"",false,true),"\uE8B7",2));
+        ApplyGroup(actions);
+        p.Children.Add(actions);
         Label(p,"Your choices");
-        if(tune)p.Children.Add(Row("Reduce background activity","Windows",null));
-        for(int i=0;i<hide.Length;i++)if(hide[i])p.Children.Add(Row(features[i],"Appearance  /  Disable",null));
-        foreach(var item in packages.Where(c=>installs.Contains(c[2])))p.Children.Add(Row(item[1],"Get apps  /  Install separately",null));
-        foreach(var item in choices.Where(c=>picks.Contains(c[0])))p.Children.Add(Row(item[2],item[1],null));
-        p.Children.Add(Btn("Browse settings",()=>Draw("Tune")));
+        var chosen=Stack();
+        if(tune)chosen.Children.Add(Row("Reduce background activity","Windows",null));
+        for(int i=0;i<hide.Length;i++)if(hide[i])chosen.Children.Add(Row(features[i],"Appearance  /  Disable",null));
+        foreach(var item in packages.Where(c=>installs.Contains(c[2])))chosen.Children.Add(Row(item[1],"Get apps  /  Install separately",null));
+        foreach(var item in choices.Where(c=>picks.Contains(c[0])))chosen.Children.Add(Row(item[2],item[1],null));
+        if(chosen.Children.Count>0){ ApplyGroup(chosen); p.Children.Add(chosen); }
+        else Note(p,"No choices saved yet.");
+        var browse=Btn("Browse settings",()=>Draw("Tune"),"",false,true);
+        browse.HorizontalAlignment=HorizontalAlignment.Left;
+        p.Children.Add(Gap(browse,6));
     }
 }

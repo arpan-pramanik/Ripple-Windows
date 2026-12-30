@@ -44,15 +44,15 @@ function Write-LogFile($line) {
 }
 function Resolve-LogDirectory {
     $candidates = @(
-        @{ Path = (Join-Path ([IO.Path]::GetPathRoot($win)) 'Wisor\Logs'); IsFallback = $false },
-        @{ Path = "$local\Wisor\Logs"; IsFallback = $true }
+        @{ Path = (Join-Path ([IO.Path]::GetPathRoot($win)) 'Ripple Windows\Logs'); IsFallback = $false },
+        @{ Path = "$local\Ripple Windows\Logs"; IsFallback = $true }
     )
     foreach ($candidate in $candidates) {
         $dir = $candidate.Path
         try {
             [void][IO.Directory]::CreateDirectory($dir)
             if (!(Test-PlainDirectory $dir)) { continue }
-            $probe = "$dir\.wisor-write-test-$runId"
+            $probe = "$dir\.ripple-windows-write-test-$runId"
             [IO.File]::Open($probe,'CreateNew','Write','None').Dispose()
             [IO.File]::Delete($probe)
             $script:logDir = $dir
@@ -69,7 +69,7 @@ function Initialize-RunLog($mode, $plan) {
     if (!$dir) { return $null }
     $stamp = $script:startedAt.ToString('yyyy-MM-dd_HH-mm-ss', [Globalization.CultureInfo]::InvariantCulture)
     $shortId = $runId.Substring(0,8)
-    $path = "$dir\wisor-$stamp-$mode-$shortId.log"
+    $path = "$dir\ripple-windows-$stamp-$mode-$shortId.log"
     try {
         [IO.File]::Open($path,'CreateNew','Write','Read').Dispose()
         $script:log = $path
@@ -81,7 +81,6 @@ function Initialize-RunLog($mode, $plan) {
             "Run ID       : $runId",
             "Mode         : $mode",
             "Account      : $accountLabel",
-            "Computer     : $env:COMPUTERNAME",
             "Windows Build: $build",
             "Log File     : $path"
         )
@@ -206,16 +205,48 @@ function Run-AdminRepair($tool, $arguments, [Action[string]]$emit) {
         return $false
     } finally { $proc.Dispose() }
 }
+function Test-Stop {
+    return $script:stopSignal -and $script:stopSignal.WaitOne(0)
+}
+function Check-Stop {
+    if(Test-Stop){ throw [OperationCanceledException]::new('Cancelled by user') }
+}
+# Keep only writes from this run. Never overwrite a later edit.
+function Undo-RunPreferences {
+    foreach($entry in $script:journal){
+        $key=$backup=$null
+        try {
+            $key=$entry.hive.OpenSubKey($entry.path,$true)
+            $backup=$entry.hive.OpenSubKey($entry.store,$true)
+            if(!$key -or !$backup){throw 'Setting location is unavailable'}
+            $current=$key.GetValue($entry.name,$null,'DoNotExpandEnvironmentNames')
+            $saved=$backup.GetValue($entry.id,$null,'DoNotExpandEnvironmentNames')
+            if(![object]::Equals($current,$entry.after) -or ![object]::Equals($saved,$entry.savedAfter)){
+                Warn "Kept a later edit to $($entry.name)"
+                continue
+            }
+            if($null -eq $entry.before){$key.DeleteValue($entry.name,$false)}
+            else{$key.SetValue($entry.name,[int]$entry.before,'DWord')}
+            if($null -eq $entry.savedBefore){$backup.DeleteValue($entry.id,$false)}
+            else{$backup.SetValue($entry.id,$entry.savedBefore,'String')}
+            Report "Reverted $($entry.name)"
+        } catch {Warn "Could not revert $($entry.name) - $($_.Exception.Message)"}
+        finally { if($key){$key.Dispose()}; if($backup){$backup.Dispose()} }
+    }
+}
 function Invoke-SystemStageDirect {
+    if(Test-Stop){return}
     Stage 'Running Windows maintenance as administrator'
     if (!$SkipSystemCache) {
         try { Clear-CacheFiles "$win\Temp" '\.(tmp|temp|cache)$' 'Windows Temp (7+ days)' 7 }
         catch { Warn "Windows Temp - $($_.Exception.Message)" }
     }
+    if(Test-Stop){return}
     if (!$KeepPrefetch) {
         try { Clear-CacheFiles "$win\Prefetch" '^.+-[0-9a-f]{8}\.pf$' 'Prefetch traces' }
         catch { Warn "Prefetch traces - $($_.Exception.Message)" }
     }
+    if(Test-Stop){return}
     try {
         $module = "$win\System32\WindowsPowerShell\v1.0\Modules\DeliveryOptimization\DeliveryOptimization.psd1"
         if ($SkipSystemCache) { Report 'Keeping Windows download cache.' }
@@ -231,6 +262,7 @@ function Invoke-SystemStageDirect {
         if (!(Run-AdminRepair 'DISM.exe' '/Online /Cleanup-Image /RestoreHealth /NoRestart' $emit)) {
             $script:issues++
         }
+        if(Test-Stop){return}
         Stage 'Checking protected system files'
         if (!(Run-AdminRepair 'sfc.exe' '/scannow' $emit)) {
             $script:issues++
@@ -258,6 +290,7 @@ function Process-Apps {
     $runningPaths = @(Get-RunningPaths)
     $seen = @()
     foreach ($pkg in $packages) {
+        if(Test-Stop){return}
         $name = $appNames[$pkg.Name]
         $id = $pkg.PackageFullName
         if (!$Preview -and $id -notin $plan.apps) { continue }
@@ -268,7 +301,8 @@ function Process-Apps {
             if ($Preview) {
                 if ($action -eq 'Remove' -and $optionalApps.ContainsKey($pkg.Name)) { $action='Optional' }
                 [Console]::WriteLine("APP|$id|$name|$action")
-            } elseif ($action -eq 'Remove' -or ($action -eq 'Ask' -and $id -in $plan.consented)) {
+            } elseif (Test-Stop) {return}
+            elseif ($action -eq 'Remove' -or ($action -eq 'Ask' -and $id -in $plan.consented)) {
                 Remove-AppxPackage -Package $id -Confirm:$false -ErrorAction Stop
                 $script:removedApps.Add($name)
                 Report "Removed $name"
@@ -296,6 +330,7 @@ function Invoke-RepairOnly {
     Stage 'Preparing Windows repair'
     Invoke-SystemStage
 }
+$script:journal=[Collections.Generic.Stack[object]]::new()
 $script:outcome = 'Incomplete'
 $script:exitCode = 1
 try {
@@ -315,6 +350,7 @@ try {
     } elseif (!$Preview) {
         throw 'Could not create a writable Ripple Windows log directory.'
     }
+    Check-Stop
     if ($plan.mode -eq 'checkpoint') {
         if (!(Confirm-Protection)) {
             $script:outcome = 'Blocked - restore point unavailable'
@@ -324,6 +360,7 @@ try {
     } elseif ($plan.mode -eq 'apply' -and $plan.protect -ne $false) {
         [void](Confirm-Protection -AllowContinue)
     }
+    Check-Stop
     if ($plan.mode -eq 'checkpoint') {
         Stage 'Restore point verified'
         $script:outcome = 'Restore point verified'
@@ -349,25 +386,37 @@ try {
         Update-Choices
         [Console]::WriteLine("SETTINGS|$script:changes|$build")
         Report "Preference changes - $script:changes"
+        Check-Stop
         if ($Preview -or $plan.apps.Count) {
             Stage 'Checking optional apps'
             try { Process-Apps } catch { Warn "App inventory - $($_.Exception.Message)" }
         }
+        Check-Stop
         if ($Preview -or $plan.user) {
             if ($Preview) { Stage 'Measuring temporary files' } else { Stage 'Clearing selected caches' }
             try { Clear-UserCaches } catch { Warn "User caches - $($_.Exception.Message)" }
             [Console]::WriteLine("CACHE|$script:cacheFiles|$script:cacheBytes")
         }
+        Check-Stop
         if (!$Preview -and ($plan.system -or $plan.prefetch)) {
             Stage 'Starting Windows cleanup'
             Invoke-SystemStage
         }
         $script:outcome = if ($script:issues) { 'Completed with warnings' } elseif ($Preview) { 'Scan complete' } else { 'Finished' }
     }
+    Check-Stop
     [Console]::WriteLine("DONE|$script:issues")
     if ($script:issues) { $script:exitCode = 2; exit 2 }
     $script:exitCode = 0
     exit 0
+} catch [OperationCanceledException] {
+    $script:outcome = 'Cancelled'
+    $script:exitCode = 3
+    Report 'Cancellation requested. Reverting preferences changed in this run.'
+    Undo-RunPreferences
+    Report 'Cancelled. Finished system operations, app removals and deleted files cannot be rolled back here.'
+    [Console]::WriteLine("CANCELLED|$script:issues")
+    exit 3
 } catch {
     $errMsg = $_.Exception.Message
     $script:outcome = "Error - $errMsg"

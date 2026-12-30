@@ -128,37 +128,47 @@ partial class RippleWindows {
     }
     void RepairPage(){
         var panel=Stack();
-        panel.MaxWidth=740;
-        panel.Margin=new Thickness(28,34,28,32);
-        panel.Children.Add(Text("Ripple Windows   /   Repair",14,primary,true));
+        panel.MaxWidth=720;
+        panel.Margin=new Thickness(28,32,28,32);
+        var crumb=Stack(true);
+        crumb.Children.Add(Mark(false));
+        crumb.Children.Add(Gap(Text("Ripple Windows / Repair",13,primary,true),0,0,10));
+        panel.Children.Add(Gap(crumb,0,14));
         var intro=Stack();
-        restartLabel=Text(restartPending?RestartText():repairing?"Repairing Windows":error!=""?"Repair stopped":"Repair Windows first",30,ink,true);
+        restartLabel=Text(restartPending?RestartText():repairing?"Repairing Windows":error!=""?"Repair stopped":"Repair Windows first",28,onTone,true,true);
         intro.Children.Add(restartLabel);
         string detail=restartPending?"Open Ripple again after Windows restarts to review apps and clean up your PC.":
             repairing?"Keep your PC plugged in and online. No apps or caches will be removed.":
             error!=""?error+" Your PC will not restart automatically.":
-            "This runs on its own. Save your work and close other apps. When both checks finish successfully, your PC will restart after a 60-second countdown.";
-        intro.Children.Add(Gap(Text(detail,16,ink),10,0));
-        panel.Children.Add(Gap(Box(tone,26,intro,24,22),14,18));
+            "This runs on its own. Save your work and close other apps. After both checks pass, Windows restarts following a 60-second countdown.";
+        intro.Children.Add(Gap(Text(detail,14,onTone),8,0));
+        panel.Children.Add(Gap(Box(tone,ShapeXXL,intro,24,22),0,16));
         if(restartPending){
             if(restartMessage!=null)Note(panel,restartMessage);
             var buttons=Stack(true);
             buttons.Children.Add(Btn("Restart now",RequestRestart,"\uE777",true));
-            if(restartTimer!=null && restartTimer.IsEnabled)buttons.Children.Add(Gap(Btn("Restart later",PauseRestart),0,0,12));
+            if(restartTimer!=null && restartTimer.IsEnabled)buttons.Children.Add(Gap(Btn("Restart later",PauseRestart,"",false,true),0,0,10));
             panel.Children.Add(buttons);
         } else if(repairing){
             Activity(panel);
         } else {
-            panel.Children.Add(Row("1. Repair the Windows image","DISM checks the files Windows uses for repairs.",null,"\uE90F",0));
-            panel.Children.Add(Row("2. Check system files","System File Checker looks for damaged files and replaces them where possible.",null,"\uE73E",1));
-            Note(panel,"Come back after the restart to debloat. Your cleanup selections won’t run automatically.");
+            var steps=new Grid();
+            steps.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+            steps.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(10)});
+            steps.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+            var s1=Row("1. Repair the Windows image","DISM checks recovery files.",null,"\uE90F",0);
+            var s2=Row("2. Check system files","SFC repairs damaged files.",null,"\uE73E",1);
+            Grid.SetColumn(s1,0);Grid.SetColumn(s2,2);
+            steps.Children.Add(s1);steps.Children.Add(s2);
+            panel.Children.Add(Gap(steps,0,10));
+            Note(panel,"Come back after the restart to debloat. Cleanup selections do not run automatically.");
             var controls=Stack(true);
             controls.Children.Add(Btn("Back",()=>{error="";Draw("Overview");}));
-            controls.Children.Add(Btn("Repair and restart",()=>Confirm("Ready to restart after repair?","Save your work first. After DISM and SFC finish, Ripple will count down for 60 seconds and restart this PC. You can pause the countdown.","Start repair",StartRepair),"\uE777",true));
-            panel.Children.Add(Gap(controls,18));
+            controls.Children.Add(Gap(Btn("Repair and restart",()=>Confirm("Ready to restart after repair?","Save your work first. After DISM and SFC finish, Ripple counts down for 60 seconds and restarts this PC. You can pause the countdown.","Start repair",StartRepair),"\uE777",true),0,0,8));
+            panel.Children.Add(Gap(controls,12));
         }
         if(!repairing && !String.IsNullOrEmpty(logPath) && (restartPending || error!=""))
-            panel.Children.Add(Gap(Btn("Open log",()=>Open(logPath)),12));
+            panel.Children.Add(Gap(Btn("Open log",()=>Open(logPath),"",false,true),12));
         ShowBody(new ScrollViewer{Background=B(bg),Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
     }
 }

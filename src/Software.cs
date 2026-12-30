@@ -111,9 +111,9 @@ Get-WindowsCapability -Online | ForEach-Object { [Console]::WriteLine('ITEM|'+$_
         if(String.IsNullOrEmpty(dir)){MessageBox.Show(this,"Couldn't open a log folder.");return;}
         logPath=Path.Combine(dir,"run-"+Guid.NewGuid().ToString("N")+".log");
         transcript.Clear();stage=title;percent=-1;issues=0;blocked=complete=checkpoint=restore=false;error="";
-        auxiliary=busy=changing=true;Draw("Activity");
+        ResetStop();auxiliary=busy=changing=true;Draw("Activity");
         ThreadPool.QueueUserWorkItem(delegate{
-            string failure="";
+            string failure="";bool stopped=false;
             try{
                 using(var file=new StreamWriter(new FileStream(logPath,FileMode.CreateNew,FileAccess.Write,FileShare.Read),Encoding.UTF8)){
                     file.AutoFlush=true;
@@ -123,11 +123,13 @@ Get-WindowsCapability -Online | ForEach-Object { [Console]::WriteLine('ITEM|'+$_
                         Dispatcher.BeginInvoke(new Action(()=>Receive("LOG|"+line)));
                     };
                     say(title);
-                    try {work(say);say("Finished");}
+                    try {CheckStop();work(say);CheckStop();say("Finished");}
+                    catch(OperationCanceledException){stopped=true;say("Cancelled. Completed external operations may remain in place.");}
                     catch(Exception ex){failure=ex.Message;say("Stopped. "+failure);}
                 }
             }catch(Exception ex){failure=ex.Message;}
             Dispatcher.BeginInvoke(new Action(()=>{
+                if(stopped){Stopped();return;}
                 busy=changing=false;error=failure;complete=error=="";
                 stage=complete?title+" finished":"Task stopped";
                 Draw("Activity");
@@ -136,25 +138,53 @@ Get-WindowsCapability -Online | ForEach-Object { [Console]::WriteLine('ITEM|'+$_
         });
     }
     void GetApps(StackPanel p){
+        Note(p,"Install with WinGet or download installers for another PC. Windows apps open in Microsoft Store.");
+        // Floating pill toolbar matching Material 3 Expressive guidance.
         var bar=new DockPanel();
         var go=Btn("Install selected",InstallSelected,"\uE896",true);
-        var count=Text("",14,sub,true);
-        Action refresh=()=>{go.IsEnabled=installs.Count>0&&!busy;count.Text=installs.Count+" selected";};
-        Right(bar,go);Right(bar,Btn("Download",DownloadSelected,"",false,true));Right(bar,Btn("Clear",()=>{installs.Clear();Draw("Get apps");}));
-        bar.Children.Add(count);refresh();p.Children.Add(Gap(bar,0,12));
-        Note(p,"Install with WinGet or download installers for another PC. Windows apps open in Microsoft Store.");
+        var download=Btn("Download",DownloadSelected,"",false,true);
+        var clear=Btn("Clear",()=>{installs.Clear();Draw("Get apps",DrawReason.LocalControl);});
+        var count=Text("",13,onSecondaryContainer,true,true);
+        Action refresh=()=>{
+            go.IsEnabled=installs.Count>0&&!busy;
+            download.IsEnabled=installs.Count>0&&!busy;
+            clear.IsEnabled=installs.Count>0&&!busy;
+            count.Text=Summary(installs.Count,"selected","selected");
+        };
+        Right(bar,go);
+        Right(bar,Gap(download,0,0,0,6));
+        Right(bar,Gap(clear,0,0,0,4));
+        bar.Children.Add(Gap(count,0,0,8));
+        refresh();
+        p.Children.Add(Gap(Box(surface,ShapeXXL,bar,10,6),0,12));
         Browser(p,"Find an app",new[]{"All","Windows apps"}.Concat(packages.Select(c=>c[0])),packageGroup,x=>packageGroup=x,(list,group,q)=>{
+            var grid=new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+            grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(8)});
+            grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+            var entries=new List<FrameworkElement>();
             foreach(var pack in packages.Where(s=>(group=="All"||group==s[0]) && Matches(String.Join(" ",s),q))){
                 string id=pack[2];
-                list.Children.Add(Row(pack[1],pack[0]+"  /  "+id,Switch("Install "+pack[1],installs.Contains(id),on=>{
+                entries.Add(Row(pack[1],pack[0]+"  /  "+id,Switch("Install "+pack[1],installs.Contains(id),on=>{
                     if(on)installs.Add(id);else installs.Remove(id);refresh();return true;
                 })));
             }
             if(group=="All"||group=="Windows apps")foreach(string name in inbox.Where(x=>Matches(x,q))){
                 string url="ms-windows-store://search/?query="+Uri.EscapeDataString(name);
-                list.Children.Add(Row(name,"Windows apps",Btn("Store",()=>Open(url),"",false,true)));
+                entries.Add(Row(name,"Windows apps",Btn("Store",()=>Open(url),"",false,true)));
             }
-            if(list.Children.Count==0)Note(list,"Try a different app name.");
+            if(entries.Count==0){ Note(list,"Try a different app name."); return; }
+            for(int i=0;i<entries.Count;i++){
+                int r=i/2;
+                int c=(i%2)*2;
+                if(c==0) grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+                var el=entries[i];
+                el.Margin=new Thickness(0,0,0,8);
+                Grid.SetRow(el,r);
+                Grid.SetColumn(el,c);
+                grid.Children.Add(el);
+            }
+            list.Children.Add(grid);
         });
     }
     static string WingetArgs(string id){
@@ -181,6 +211,7 @@ Get-WindowsCapability -Online | ForEach-Object { [Console]::WriteLine('ITEM|'+$_
                 log(folder);
                 int failed=0;
                 foreach(var app in queue){
+                CheckStop();
                     string target=Path.Combine(folder,app[2]);
                     log("Downloading "+app[1]);
                     using(var proc=Process.Start(new ProcessStartInfo(exe,DownloadArgs(app[2],target)){UseShellExecute=true,WorkingDirectory=Environment.SystemDirectory})){
@@ -207,6 +238,7 @@ Get-WindowsCapability -Online | ForEach-Object { [Console]::WriteLine('ITEM|'+$_
         Confirm("Install "+queue.Length+" apps?",String.Join(", ",queue.Select(c=>c[1]))+". Each installer may ask you to confirm its terms.","Install",()=>TaskRun("App installation",log=>{
             int failed=0;
             foreach(var app in queue){
+                CheckStop();
                 log("Installing "+app[1]);
                 using(var proc=Process.Start(new ProcessStartInfo(exe,WingetArgs(app[2])){UseShellExecute=true,WorkingDirectory=Environment.SystemDirectory})){
                     if(proc==null)throw new IOException("Couldn't start WinGet.");
@@ -238,17 +270,29 @@ Get-WindowsCapability -Online | ForEach-Object { [Console]::WriteLine('ITEM|'+$_
         });
     }
     void Components(StackPanel p){
-        var head=new WrapPanel();
-        head.Children.Add(Btn(componentState.Count==0?"Check this PC":"Refresh",ReadComponents,"\uE72C",true));
-        head.Children.Add(Btn("All features",()=>Open(Path.Combine(Environment.SystemDirectory,"OptionalFeatures.exe"))));
-        head.Children.Add(Btn("All capabilities",()=>Open("ms-settings:optionalfeatures")));
-        p.Children.Add(Gap(head,0,14));
-        Note(p,"Check this PC to see what’s installed. Refresh clears your choices. Some components need a restart or a Windows download.");
+        Note(p,"Check this PC to see what is installed. Refresh clears your choices. Some components need a restart or download.");
+        var toolbar=new DockPanel();
+        var left=Stack(true);
+        left.Children.Add(Btn(componentState.Count==0?"Check this PC":"Refresh",ReadComponents,"\uE72C",componentState.Count==0,componentState.Count>0));
+        left.Children.Add(Gap(Btn("All features",()=>Open(Path.Combine(Environment.SystemDirectory,"OptionalFeatures.exe"))),0,0,6));
+        left.Children.Add(Gap(Btn("All capabilities",()=>Open("ms-settings:optionalfeatures")),0,0,2));
+        Button go=null;
+        Action update=()=>{
+            if(go==null)return;
+            go.IsEnabled=changes.Count>0;
+            go.Content=Text("Review changes ("+changes.Count+")",13,onPrimary,true,true);
+        };
+        if(componentState.Count>0){
+            go=Btn("Review changes",ApplyComponents,"",true);
+            go.MinWidth=168;
+            update();
+            Right(toolbar,go);
+        }
+        toolbar.Children.Add(left);
+        p.Children.Add(Gap(Box(surfaceLow,ShapeL,toolbar,10,8),0,12));
         if(componentState.Count==0)return;
-        var go=Btn("Review changes",ApplyComponents,"",true);
-        Action update=()=>{go.IsEnabled=changes.Count>0;go.Width=200;go.Content=Text("Review changes ("+changes.Count+")",14,onPrimary,true);};
-        update();go.HorizontalAlignment=HorizontalAlignment.Left;p.Children.Add(Gap(go,0,14));
         Browser(p,"Search Windows components",new[]{"All","Feature","Capability"},componentGroup,x=>componentGroup=x,(list,g,q)=>{
+            var items=Stack();
             for(int i=0;i<components.Length;i++){
                 int slot=i;
                 var item=components[i];string state;
@@ -257,9 +301,10 @@ Get-WindowsCapability -Online | ForEach-Object { [Console]::WriteLine('ITEM|'+$_
                 FrameworkElement button=add||state=="Installed"||state=="Enabled"?Switch(item[1],changes.ContainsKey(i),on=>{
                     if(on)changes[slot]=add;else changes.Remove(slot);update();return true;
                 },add?"Install":"Remove","Keep"):null;
-                list.Children.Add(Row(item[1],item[0]+"  /  "+state,button));
+                items.Children.Add(Row(item[1],item[0]+"  /  "+state,button));
             }
-            if(list.Children.Count==0)Note(list,"No supported components match this search.");
+            if(items.Children.Count==0)Note(list,"No supported components match this search.");
+            else { ApplyGroup(items); list.Children.Add(items); }
         });
     }
     void ApplyComponents(){
@@ -271,6 +316,7 @@ Get-WindowsCapability -Online | ForEach-Object { [Console]::WriteLine('ITEM|'+$_
             changes.Clear();componentState.Clear();
             TaskRun("Windows components",log=>{
                 foreach(var x in queue){
+                    CheckStop();
                     log(label(x));
                     int code=AskWorker(20+2*x.Key+(x.Value?0:1),line=>log(line));
                     if(code!=0)throw new IOException("Couldn't finish "+label(x)+". Refresh before trying again.");

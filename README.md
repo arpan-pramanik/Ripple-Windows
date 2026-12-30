@@ -31,9 +31,9 @@ Reopen Ripple after restarting to choose what to remove. Cleanup never starts on
 
 ## First run
 
-Open Ripple normally. Windows will ask for permission to handle restore points, system cleanup and repairs. If you skip the prompt, you can still review apps, adjust your settings and clear your own caches. Choose **Allow admin access** later without starting over.
+Read the terms and check the acceptance box. Both Google sign-in and offline mode require your agreement. After you continue, Windows will ask for permission to handle restore points, system cleanup and repairs. If you skip the prompt, you can still review apps, adjust your settings and clear your own caches. Choose **Allow admin access** later without starting over.
 
-1. Pick **Continue offline** to get straight to the scan. You don't need a Google account.
+1. Pick **Continue offline** to get straight to the scan. You don't need a Google account. Sign-in requires a locally configured Google desktop client.
 2. Open **Apps** and double-check the ticked boxes. Ripple can miss signs that you've used an app.
 3. Pick what to clean. I'd leave **Prefetch** alone, especially on a hard drive. Windows uses it to open apps faster.
 4. Open **Review changes**. If the list looks right, save your work and apply it.
@@ -41,6 +41,14 @@ Open Ripple normally. Windows will ask for permission to handle restore points, 
 > **Before you remove an app**
 >
 > Uninstalling can erase data stored inside that app. Back up anything you care about. Ripple can continue if Windows can't create a restore point, so use **Restore > Create point** first if you want to confirm you have one.
+
+## Stopping a run
+
+Click **Cancel** to stop at the next safe point. Leave Ripple open while the current step finishes. During a repair, cancelling also stops the automatic restart.
+
+Ripple tries to undo preferences changed in that run. It leaves later edits alone. Files already deleted, removed app data, completed Windows repairs and third-party installs can stay changed. Check **Activity** before trying again.
+
+Logs go to `C:\Ripple Windows\Logs` on a typical Windows install. If Windows won't allow that, check `%LOCALAPPDATA%\Ripple Windows\Logs`. Logs can contain local paths, so read them before sharing.
 
 ## A few things worth knowing
 

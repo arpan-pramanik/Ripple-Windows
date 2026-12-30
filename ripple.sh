@@ -254,6 +254,7 @@ function Clear-CacheFiles {
         } catch [IO.DirectoryNotFoundException], [IO.FileNotFoundException] { continue }
           catch { $skipped++; continue }
         foreach ($item in $entries) {
+            if ($script:stopSignal -and $script:stopSignal.WaitOne(0)) { return }
             try {
                 if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { $skipped++; continue }
                 if ($item -is [IO.DirectoryInfo]) {
@@ -462,6 +463,7 @@ function Invoke-AppCleanup {
 # Only these current-user DWORD preferences are writable. Back up the original
 # state once per setting and never use backup contents as registry paths.
 function Set-Preference($path, $name, [int]$value) {
+    if ($script:stopSignal -and $script:stopSignal.WaitOne(0)) { return }
     $key = $backup = $null
     $id = "$path|$name"
     $label = $name
@@ -484,6 +486,8 @@ function Set-Preference($path, $name, [int]$value) {
             if ($saved -eq 'absent') { $key.DeleteValue($name) }
             else { $key.SetValue($name, [int]$saved, 'DWord') }
             $backup.DeleteValue($id)
+            $after=if($saved -ne 'absent'){[int]$saved}
+            $savedAfter=$null
         } else {
             if ($old -eq $value) { return }
             Report "Set $label to $value" -LogOnly
@@ -496,6 +500,14 @@ function Set-Preference($path, $name, [int]$value) {
             }
             if (!$key) { $key = $hive.CreateSubKey($path) }
             $key.SetValue($name, $value, 'DWord')
+            $after=$value
+            $savedAfter=if($null -eq $saved){$original}else{$saved}
+        }
+        if ($null -ne $script:journal) {
+            $script:journal.Push([pscustomobject]@{
+                hive=$hive; path=$path; name=$name; store=$backupPath; id=$id
+                before=$old; after=$after; savedBefore=$saved; savedAfter=$savedAfter
+            })
         }
         $script:changes++
     } catch { Warn "$label - $($_.Exception.Message)" }
@@ -632,7 +644,7 @@ $systemStage = {
         finally { $proc.Dispose() }
     }
     if (!(Test-PlainDirectory "$win\Logs")) { exit 1 }
-    $stream = [IO.File]::Open("$win\Logs\Wisor-$runId.log",'CreateNew','Write','Read')
+    $stream = [IO.File]::Open("$win\Logs\Ripple Windows-$runId.log",'CreateNew','Write','Read')
     $writer = [IO.StreamWriter]::new($stream, [Text.Encoding]::UTF8)
     try {
         # Never descend into user-writable subfolders as administrator.
@@ -678,7 +690,7 @@ function Invoke-SystemStage {
         if (!$SkipRepair) { Report 'Would run DISM followed by SFC.' }
         return
     }
-    $systemLog = "$win\Logs\Wisor-$runId.log"
+    $systemLog = "$win\Logs\Ripple Windows-$runId.log"
     $script:detail = 'Approve the Windows administrator prompt to start system cleanup.'
     Report $script:detail
     Report "System log - $systemLog"
@@ -731,7 +743,7 @@ function Finish-Panel {
     } else {
         $script:screen += "$script:changes preferences changed    $script:removed apps removed"
         $script:screen += 'Restart when convenient. Ripple Windows will not restart Windows.'
-        $script:screen += 'Full log saved in %LOCALAPPDATA%\Wisor'
+        $script:screen += 'Full log saved in %LOCALAPPDATA%\Ripple Windows'
     }
     if (!$Undo) {
         $label = if ($Preview) { 'eligible' } else { 'cleared' }
@@ -772,7 +784,7 @@ try {
         if (!(Select-Appearance)) { Write-Host 'Cancelled. No changes made.'; exit 0 }
     }
     if (!$Preview) {
-        $folder = "$local\Wisor"
+        $folder = "$local\Ripple Windows"
         [void][IO.Directory]::CreateDirectory($folder)
         if (!(Test-PlainDirectory $folder)) { throw 'Unexpected log directory.' }
         $script:log = "$folder\run-$runId.log"

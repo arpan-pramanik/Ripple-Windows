@@ -15,7 +15,7 @@ partial class RippleWindows {
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RippleWindows","Updates");
     }
     static bool Installed(string path){
-        var folder=Registry.GetValue(@"HKEY_CURRENT_USER\Software\Arpan\Wisor","InstallFolder",null) as string;
+        var folder=Registry.GetValue(@"HKEY_CURRENT_USER\Software\Arpan\Ripple Windows","InstallFolder",null) as string;
         return !String.IsNullOrWhiteSpace(folder) && String.Equals(Path.Combine(folder,"RippleWindows.exe"),path,StringComparison.OrdinalIgnoreCase);
     }
     static string AssetName(string tag,bool installed){

@@ -20,52 +20,174 @@ partial class RippleWindows {
         "Hide suggested apps and tips in Start and Settings.",
         "Hide the welcome panel when you start a game.",
         "Stop Windows asking you to rate features."};
-    string Summary(int n,string one,string many){return n+" "+(n==1?one:many);}
-    void Draw(string name){
+    string Summary(long n,string one,string many){return n+" "+(n==1?one:many);}
+    FrameworkElement ProgressIndicator(){
+        var outer=new Grid{Height=10,ClipToBounds=true};
+        activeProgress=new LinearProgressBar(B(primary),B(surfaceHighest),motion);
+        activeProgress.SetState(percent,busy || authBusy || updating);
+        outer.Children.Add(activeProgress);
+        // Logical width mirror stays aligned with layout for deterministic diagnostics and tests.
+        track=new Border{Height=4,CornerRadius=new CornerRadius(2),Background=B(primary),Opacity=0,Width=110,HorizontalAlignment=HorizontalAlignment.Left,IsHitTestVisible=false};
+        outer.Children.Add(track);
+        outer.SizeChanged+=delegate {
+            if(track!=null && track.Parent==outer) ProgressWidth();
+        };
+        return outer;
+    }
+    void Draw(string name,DrawReason reason=DrawReason.Navigate){
         if(repairing || restartPending)name="Repair";
-        page=name; stageLabel=null;consoleBox=null;track=null;
-        if(page=="Repair"){RepairPage();return;}
-        if(page=="Welcome"){ DrawWelcome(); return; }
+        string prevPage=page;
+        double restoreScroll=(pageScroller!=null && name==prevPage && reason!=DrawReason.Navigate)?pageScroller.VerticalOffset:0;
+        if(activeProgress!=null) activeProgress.SetState(percent,false);
+        page=name; stageLabel=null;consoleBox=null;track=null;activeProgress=null;updateBar=null;pageScroller=null;
+        railBorder=null;mainColumn=null;railToggleBtn=null;railWordmark=null;railFootExpanded=null;railFootCollapsed=null;railScroller=null;
+        railNavButtons.Clear();railLabels.Clear();railHeaders.Clear();railDividers.Clear();
+        if(page=="Repair"){RepairPage();lastPage=page;return;}
+        if(page=="Welcome"){ DrawWelcome();lastPage=page;return; }
         var root=new DockPanel{Background=B(bg)};
-        var left=new DockPanel{Width=204,Margin=new Thickness(14,22,6,18)};
-        var brand=Stack(true);brand.Children.Add(Mark(false));
-        var word=Stack(); word.Children.Add(Text("Ripple Windows",17,ink,true)); word.Children.Add(Text("by Arpan",12,sub));
-        brand.Children.Add(Gap(word,0,0,10));DockTop(left,Gap(brand,3,24,13));
-        var foot=Stack();
-        foot.Children.Add(Gap(AccountCard(),0,12,8,8));
-        foot.Children.Add(Gap(Text("Beta  •  v0.1.0",13,sub),0,3,16));
-        var web=LinkBtn("arpanpramanik.in",()=>Open("https://arpanpramanik.in"),13,primary);
-        web.HorizontalAlignment=HorizontalAlignment.Left;foot.Children.Add(Gap(web,0,0,16));
-        Bottom(left,foot);
+        // Persistent rail layout: icon center is always at x=32px in both collapsed (64px) and expanded (224px) states.
+        var leftInner=new DockPanel{Width=224,HorizontalAlignment=HorizontalAlignment.Left};
+        // Top header: toggle button stays pinned at x=18 (center 32); wordmark fades without shifting the logo.
+        var railTop=Stack();
+        railTop.Margin=new Thickness(0,6,0,2);
+        var toggle=Tool(railCollapsed?"Expand menu":"Collapse menu","\uE700",ToggleRail);
+        toggle.Width=28;toggle.Height=28;
+        toggle.HorizontalAlignment=HorizontalAlignment.Left;
+        toggle.Margin=new Thickness(18,0,0,1);
+        railToggleBtn=toggle;
+        railTop.Children.Add(toggle);
+        var brandGrid=new Grid{Height=26,Margin=new Thickness(0,0,0,3)};
+        var logo=Mark(false);logo.Width=24;logo.Height=24;
+        logo.HorizontalAlignment=HorizontalAlignment.Left;
+        logo.VerticalAlignment=VerticalAlignment.Center;
+        logo.Margin=new Thickness(20,0,0,0);
+        brandGrid.Children.Add(logo);
+        var word=Stack(true);
+        word.HorizontalAlignment=HorizontalAlignment.Left;
+        word.VerticalAlignment=VerticalAlignment.Center;
+        word.Margin=new Thickness(52,0,0,0);
+        var wordText=Text("Ripple Windows",14,ink,true);
+        wordText.TextWrapping=TextWrapping.NoWrap;
+        word.Children.Add(wordText);
+        railWordmark=word;
+        brandGrid.Children.Add(word);
+        railTop.Children.Add(brandGrid);
+        DockTop(leftInner,railTop);
+        // Pinned footer: collapsed icon button and expanded card share bottom slot and crossfade without clipping.
+        var footHost=new Grid{Margin=new Thickness(0,2,0,6)};
+        string accTip=account.IsSignedIn?(account.DisplayName+" ("+account.email+")"):"Offline mode. Click to sign in.";
+        var accIconBtn=Tool(accTip,"\uE77B",()=>{ if(account.IsSignedIn) SignOut(); else OpenSignIn(); },account.IsSignedIn);
+        accIconBtn.Width=28;accIconBtn.Height=28;
+        accIconBtn.HorizontalAlignment=HorizontalAlignment.Left;
+        accIconBtn.VerticalAlignment=VerticalAlignment.Bottom;
+        accIconBtn.Margin=new Thickness(18,0,0,0);
+        accIconBtn.IsEnabled=!changing;
+        railFootCollapsed=accIconBtn;
+        footHost.Children.Add(accIconBtn);
+        var footExp=Stack();
+        footExp.Margin=new Thickness(12,0,12,0);
+        footExp.Children.Add(Gap(AccountCard(false),0,6,0,0));
+        footExp.Children.Add(LinkBtn("Terms and conditions",ShowTerms,12,sub));
+        var meta=new DockPanel{Margin=new Thickness(6,0,6,0)};
+        var web=LinkBtn("arpanpramanik.in",()=>Open("https://arpanpramanik.in"),12,primary);
+        Right(meta,web);
+        meta.Children.Add(Text("v0.1.0 beta",11,sub));
+        footExp.Children.Add(meta);
+        railFootExpanded=footExp;
+        footHost.Children.Add(footExp);
+        Bottom(leftInner,footHost);
+        // Navigation sections with fixed-height slots so items never jump vertically.
         var nav=Stack();nav.VerticalAlignment=VerticalAlignment.Top;
         Button selectedPage=null;
-        foreach(int i in new[]{0,2,3,1,7,4,8,9,10,11,5,6}) {
-            if(i==8 || i==5)nav.Children.Add(Gap(new Border{Background=B(shade),Height=1},6,6,16,16));
+        int[] order={0,2,3,1,7,4,8,9,10,11,5,6};
+        foreach(int i in order) {
+            if(i==0 || i==8 || i==5){
+                string sectionTitle=i==0?"OPTIMIZE":i==8?"TOOLS":"SYSTEM";
+                var secGrid=new Grid{Height=14,Margin=new Thickness(0,0,0,1)};
+                var div=new Border{Background=B(outlineVariant),Height=1,Width=22,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(21,0,0,0)};
+                var hdr=Text(sectionTitle,9.5,sub,true);
+                hdr.TextWrapping=TextWrapping.NoWrap;
+                hdr.HorizontalAlignment=HorizontalAlignment.Left;
+                hdr.VerticalAlignment=VerticalAlignment.Center;
+                hdr.Margin=new Thickness(22,0,0,0);
+                secGrid.Children.Add(div);
+                secGrid.Children.Add(hdr);
+                railDividers.Add(div);
+                railHeaders.Add(hdr);
+                nav.Children.Add(secGrid);
+            }
             string dest=navNames[i]; bool active=dest==page;
-            var b=Btn(dest,()=>Draw(dest),navIcons[i],false,active);
-            b.HorizontalContentAlignment=HorizontalAlignment.Left;b.Height=38;b.Padding=Pad(21,0);
-            if(!active) foreach(TextBlock t in ((StackPanel)b.Content).Children)t.Foreground=B(sub);
+            string fg=active?onTone:sub;
+            var rowGrid=new Grid{Height=28,Width=188};
+            var iconSlot=Glyph(dest,15,fg,active);
+            iconSlot.Width=15;iconSlot.Height=15;
+            iconSlot.HorizontalAlignment=HorizontalAlignment.Left;
+            iconSlot.VerticalAlignment=VerticalAlignment.Center;
+            iconSlot.Margin=new Thickness(6.5,0,0,0);
+            rowGrid.Children.Add(iconSlot);
+            var lbl=Text(dest,13,fg,active);
+            lbl.TextWrapping=TextWrapping.NoWrap;
+            lbl.HorizontalAlignment=HorizontalAlignment.Left;
+            lbl.VerticalAlignment=VerticalAlignment.Center;
+            lbl.Margin=new Thickness(33,0,0,0);
+            railLabels.Add(lbl);
+            rowGrid.Children.Add(lbl);
+            var b=new Button{
+                Style=(Style)Application.Current.Resources["NavButton"],
+                Content=rowGrid,Background=B(active?tone:"Transparent"),Foreground=B(fg),
+                HorizontalAlignment=HorizontalAlignment.Left,
+                HorizontalContentAlignment=HorizontalAlignment.Left,
+                Padding=new Thickness(0),Width=railCollapsed?28:188,Height=28,
+                Margin=new Thickness(18,0,0,0),
+                Tag=new CornerRadius(14),ToolTip=dest
+            };
+            AutomationProperties.SetName(b,dest);
+            b.Click+=delegate{Draw(dest);};
             b.IsEnabled=(!changing||dest=="Activity") && (!busy||i<7);
             if(active)selectedPage=b;
-            nav.Children.Add(Gap(b,0,2));
+            railNavButtons.Add(b);
+            nav.Children.Add(b);
         }
-        left.Children.Add(new ScrollViewer{Content=nav,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
+        railScroller=new ScrollViewer{Content=nav,VerticalScrollBarVisibility=railCollapsed?ScrollBarVisibility.Hidden:ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+        leftInner.Children.Add(railScroller);
         if(selectedPage!=null)selectedPage.Loaded+=delegate{selectedPage.BringIntoView();};
-        root.Children.Add(left);
-        var main=new DockPanel{Margin=new Thickness(24,21,30,25)};
-        var top=new DockPanel();
-        var reload=Tool("Scan again","\uE72C",()=>Run("scan"));reload.IsEnabled=!busy;Right(top,reload);
-        top.Children.Add(Text(page=="Review"?"Review changes":page,30));
-        DockTop(main,Gap(top,0,19,3));
-        if(page!="Overview" && page!="Review" && page!="Restore" && page!="Get apps" && page!="Components" && page!="Setup media" && !busy) {
-            var bar=new DockPanel();
-            if(needsScan||!scanned) Right(bar,Btn("Scan again",()=>Run("scan"),"\uE72C",true));
-            else Right(bar,Btn("Review changes",()=>Draw("Review"),"\uE72A",true));
-            if(page=="Activity" && logPath!="")Right(bar,Btn("Open log",()=>Open(logPath)));
-            bar.Children.Add(Text(needsScan?"Scan again before making more changes.":scanned?"Changes wait for your approval.":"Scan to review changes.",14,sub));
-            Bottom(main,Gap(bar,15,0,4));
+        double targetRailW=railCollapsed?64:224;
+        var rail=new Border{
+            Width=targetRailW,Background=B(surfaceLow),Child=leftInner,ClipToBounds=true
+        };
+        railBorder=rail;
+        lastRailWidth=targetRailW;
+        root.Children.Add(rail);
+        ApplyRailState(false);
+        // Main workspace column with header action bar.
+        var main=new DockPanel{Margin=new Thickness(20,16,16,14)};
+        mainColumn=main;
+        var top=new DockPanel{Margin=new Thickness(0,0,12,0)};
+        var headerActions=Stack(true);
+        if(busy)headerActions.Children.Add(StopButton());
+        if(page!="Overview" && page!="Review" && page!="Restore" && page!="Get apps" && page!="Components" && page!="Setup media" && !busy){
+            if(needsScan||!scanned) headerActions.Children.Add(Btn("Scan again",()=>Run("scan"),"\uE72C",true));
+            else headerActions.Children.Add(Btn("Review changes",()=>Draw("Review"),"\uE72A",true));
         }
+        var reload=Tool("Scan again","\uE72C",()=>Run("scan"),true);
+        reload.IsEnabled=!busy;
+        if(page=="Overview" || page=="Review" || page=="Restore" || page=="Get apps" || page=="Components" || page=="Setup media" || busy)
+            headerActions.Children.Add(reload);
+        else headerActions.Children.Add(Gap(reload,0,0,8));
+        Right(top,headerActions);
+        var titleBlock=Stack();
+        titleBlock.Children.Add(Text(page=="Review"?"Review changes":page,25,ink,true));
+        string subStatus=page=="Overview"?(busy?"Scanning your PC":needsScan?"Scan required":scanned?"Ready to review":"Ready"):
+            page=="Review"?"Confirm your selected changes before applying":
+            page=="Activity"?(busy?(stopSignal.WaitOne(0)?"Stopping safely":"In progress"):cancelled?"Cancelled":complete?"Run complete":blocked||error!=""?"Needs attention":"Log history"):
+            "";
+        if(subStatus!="") titleBlock.Children.Add(Text(subStatus,12,sub));
+        top.Children.Add(titleBlock);
+        DockTop(main,Gap(top,0,12,2));
+        updateBar=new Border{Visibility=Visibility.Collapsed};
+        DockTop(main,updateBar);
         var content=Stack();content.VerticalAlignment=VerticalAlignment.Top;
+        content.Margin=new Thickness(0,0,12,8);
         switch(page){
             case "Overview":Overview(content);break;
             case "Tune":Preferences(content);break;
@@ -74,146 +196,289 @@ partial class RippleWindows {
             case "Profiles":Profiles(content);break;
             case "Setup media":SetupPage(content);break;
             case "Appearance":
-                Note(content,"Keep leaves your current settings alone. Choose Disable to make the change described below.");
+                Label(content,"Look");
+                var lookGroup=Stack();
+                string[] paletteIds={"sakura","mint","mono"};
+                string[] paletteLabels={"Sakura","Mint","Mono"};
+                string[] paletteSwatches={"#D45D8B","#009A72","#63636B"};
+                int pIdx=Math.Max(0,Array.IndexOf(paletteIds,paletteName));
+                lookGroup.Children.Add(Row("Color palette","Choose the accent color for Ripple Windows.",Segmented(paletteLabels,pIdx,i=>SetPalette(paletteIds[i]),paletteSwatches),"\uE790",0));
+                string[] modeIds={"light","dark","system"};
+                string[] modeLabels={"Light","Dark","System"};
+                int mIdx=Math.Max(0,Array.IndexOf(modeIds,themeMode));
+                lookGroup.Children.Add(Row("Theme mode","Keep light, dark, or match Windows.",Segmented(modeLabels,mIdx,i=>SetThemeMode(modeIds[i])),"\uE706",1));
+                ApplyGroup(lookGroup);
+                content.Children.Add(lookGroup);
+                Label(content,"Windows effects");
+                Note(content,"Keep leaves current settings alone. Choose Disable to turn off a Windows effect.");
+                var appearanceGroup=Stack();
                 for(int i=0;i<features.Length;i++){
                     int j=i;
-                    content.Children.Add(Row(features[i],explanations[i],Switch("Disable "+features[i],hide[i],v=>{hide[j]=v;return true;},"Disable","Keep")));
+                    appearanceGroup.Children.Add(Row(features[i],explanations[i],Switch("Disable "+features[i],hide[i],v=>{hide[j]=v;return true;},"Disable","Keep")));
                 }
+                ApplyGroup(appearanceGroup);
+                content.Children.Add(appearanceGroup);
                 break;
             case "Apps":Apps(content);break;
             case "Cleanup":
                 Note(content,"Choose which temporary files to clear. Locked files and linked folders are skipped.");
-                Toggle(content,"User caches and temporary files","Clear old .tmp, .temp and .cache files, thumbnails, Direct3D and closed Chrome or Edge caches. Browser history and passwords stay.",user,v=>user=v);
-                if(scanned)content.Children.Add(Gap(Text(SizeText()+" estimated across "+files+" files",14,primary,true),6,14,17));
-                Toggle(content,"Windows temporary files","Clear stale temporary files and unpinned Windows download cache. Requires administrator approval.",system,v=>system=v);
-                Toggle(content,"Prefetch traces","Windows uses these to open apps faster. Clearing them can slow the next few launches, especially on a hard drive.",prefetch,v=>prefetch=v);
+                if(scanned)content.Children.Add(Gap(Box(tone,ShapeL,Text(SizeText()+" estimated across "+Summary(files,"file","files"),13,onTone,true,true),16,10),0,10));
+                var cacheGroup=Stack();
+                Toggle(cacheGroup,"User caches and temporary files","Old .tmp, .temp and .cache files, thumbnails, Direct3D and closed Chrome or Edge caches. Browser history and passwords stay.",user,v=>user=v);
+                Toggle(cacheGroup,"Windows temporary files","Stale temporary files and unpinned Windows download cache. Requires administrator approval.",system,v=>system=v);
+                Toggle(cacheGroup,"Prefetch traces","Windows uses these to open apps faster. Clearing them can slow the next few launches, especially on a hard drive.",prefetch,v=>prefetch=v);
+                ApplyGroup(cacheGroup);
+                content.Children.Add(cacheGroup);
                 Label(content,"File safety");
-                Note(content,"Only temporary files at least seven days old are eligible in Temp. Close apps and save your work first. Ripple Windows skips Downloads, Documents and the Recycle Bin.");
+                Note(content,"Only temporary files at least seven days old are eligible in Temp. Close apps and save your work first. Downloads, Documents and the Recycle Bin are skipped.");
                 break;
             case "Windows":
-                RepairChoice(content);
-                Toggle(content,"Reduce background activity","Limit selected background apps, game recording, personalized suggestions and automatic installation of suggested apps.",tune,v=>tune=v);
-                content.Children.Add(Row("Need to undo a change?","Restore preferences or open Windows recovery tools.",Btn("Restore",()=>Draw("Restore"),"",false,true)));
+                var winGroup=Stack();
+                RepairChoice(winGroup);
+                Toggle(winGroup,"Reduce background activity","Limit selected background apps, game recording, personalized suggestions and automatic app installs.",tune,v=>tune=v);
+                winGroup.Children.Add(Row("Need to undo a change?","Restore preferences or open Windows recovery tools.",Btn("Restore",()=>Draw("Restore"),"",false,true),"\uE7A7",1));
+                ApplyGroup(winGroup);
+                content.Children.Add(winGroup);
                 break;
             case "Restore":RestorePage(content);break;
             case "Review":Review(content);break;
             case "Activity":Activity(content);break;
         }
-        var scroller=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Content=content};
-        main.Children.Add(scroller);root.Children.Add(main);ShowBody(root);
-        Enter(content);
+        pageScroller=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Content=content};
+        main.Children.Add(pageScroller);root.Children.Add(main);ShowBody(root);
+        if(restoreScroll>0){
+            double targetOffset=restoreScroll;
+            pageScroller.ScrollToVerticalOffset(targetOffset);
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,new Action(delegate {
+                if(pageScroller!=null) pageScroller.ScrollToVerticalOffset(targetOffset);
+            }));
+        }
+        if(reason==DrawReason.Navigate && prevPage!=name && (name=="Review" || name=="Restore" || prevPage=="Welcome")){
+            EnterWorkspace(content);
+        }
+        lastPage=name;
         if(consoleBox!=null)consoleBox.ScrollToEnd();
     }
     void Overview(StackPanel p){
-        var hero=new Grid();hero.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(3,GridUnitType.Star)});
-        hero.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(2,GridUnitType.Star)});
-        var art=Mark(true);Grid.SetColumn(art,1);art.MaxHeight=185;hero.Children.Add(art);
-        var h=Stack();
+        // Asymmetric 2-column M3 Expressive bento hero.
+        var heroGrid=new Grid();
+        heroGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1.65,GridUnitType.Star)});
+        heroGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(12)});
+        heroGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+        // Left: Readiness + stats + primary action.
+        var heroInner=new DockPanel();
+        if(!railCollapsed){
+            var art=Mark(true);art.Width=84;art.Height=84;art.VerticalAlignment=VerticalAlignment.Top;
+            Right(heroInner,Gap(art,4,0,12,2));
+        }
+        var heroText=Stack();
         string title=busy?"Scanning your PC":error!=""?"Scan interrupted":needsScan?stage:"Ready to review";
-        h.Children.Add(Text(title,32,ink));
-        string info=busy?stage:error!=""?"Open Activity to check what went wrong.":needsScan?"Check Activity for the results of your last run.":
-            SizeText()+" of user cache found. "+Summary(apps.Count,"optional app","optional apps")+" detected.";
-        stageLabel=Gap(Text(info,15,sub),8,20);h.Children.Add(stageLabel);
-        var action=Btn(busy?"Scanning…":scanned?"Review changes":"Scan again",()=>{if(scanned) Draw("Review");else Run("scan");},scanned?"\uE72A":"\uE72C",true);
-        action.HorizontalAlignment=HorizontalAlignment.Left;action.IsEnabled=!busy;h.Children.Add(action);
-        hero.Children.Add(h);p.Children.Add(Box(tone,30,hero,26,21));
-        if(!AdminReady && !busy)p.Children.Add(Row("Account access only","Windows maintenance is off.",Btn("Allow admin access",RequestAdmin)));
-        if(afterRepair)Note(p,"Windows restarted. Review your cleanup choices when you're ready.");
-        else RepairChoice(p);
-        p.Children.Add(Gap(Text("Your plan",20,ink,true),24,12,5));
+        heroText.Children.Add(Text(title,24,onTone,true));
+        string info=busy?stage:error!=""?"Open Activity to check what went wrong.":needsScan?"Check Activity for results.":
+            "Review your cleanup plan before applying.";
+        stageLabel=Gap(Text(info,13,onTone),4,14);
+        stageLabel.Opacity=0.80;
+        heroText.Children.Add(stageLabel);
+        if(busy){
+            heroText.Children.Add(Gap(ProgressIndicator(),0,10,0,12));
+        } else {
+            var stats=new WrapPanel();
+            stats.Children.Add(Gap(StatChip(SizeText(),"user cache"),0,6,0,8));
+            stats.Children.Add(Gap(StatChip(apps.Count.ToString(),"optional apps"),0,6,0,8));
+            int plannedCount=hide.Count(x=>x)+picks.Count+apps.Count(x=>x.chosen);
+            stats.Children.Add(Gap(StatChip(plannedCount.ToString(),"selected"),0,6,0,8));
+            heroText.Children.Add(Gap(stats,0,8));
+            var action=Btn(scanned?"Review changes":"Scan again",()=>{if(scanned) Draw("Review");else Run("scan");},scanned?"\uE72A":"\uE72C",true);
+            action.HorizontalAlignment=HorizontalAlignment.Left;
+            heroText.Children.Add(action);
+        }
+        heroInner.Children.Add(heroText);
+        var heroCard=Box(tone,ShapeXXL,heroInner,22,20);
+        heroCard.VerticalAlignment=VerticalAlignment.Stretch;
+        Grid.SetColumn(heroCard,0);
+        heroGrid.Children.Add(heroCard);
+        // Right: Quick actions & system access card.
+        var sideStack=Stack();
+        sideStack.VerticalAlignment=VerticalAlignment.Stretch;
+        sideStack.Children.Add(Text("System access",13,primary,true));
+        if(AdminReady){
+            sideStack.Children.Add(Gap(Text("Admin maintenance enabled",14,ink,true),6,2));
+            sideStack.Children.Add(Text("Restore points and system cleanup are ready.",12,sub));
+        } else {
+            sideStack.Children.Add(Gap(Text("Account access only",14,ink,true),6,2));
+            sideStack.Children.Add(Gap(Text("Windows maintenance is off.",12,sub),0,10));
+            var adminBtn=Btn("Allow admin access",RequestAdmin,"\uE7EF",false,true);
+            adminBtn.HorizontalAlignment=HorizontalAlignment.Left;
+            adminBtn.IsEnabled=!busy;
+            sideStack.Children.Add(adminBtn);
+        }
+        sideStack.Children.Add(Gap(new Border{Height=1,Background=B(outlineVariant)},12,12));
+        var repairRow=new DockPanel();
+        var repairBtn=Btn("Repair Windows",OpenRepair,"\uE90F",false,true);
+        repairBtn.IsEnabled=!busy && !updating;
+        repairBtn.HorizontalAlignment=HorizontalAlignment.Left;
+        var rText=Stack();
+        rText.Children.Add(Text(afterRepair?"Windows restarted":"Windows acting up?",13,ink,true));
+        rText.Children.Add(Text(afterRepair?"Review your cleanup choices.":"Run DISM and SFC first.",12,sub));
+        sideStack.Children.Add(Gap(rText,0,8));
+        sideStack.Children.Add(repairBtn);
+        var sideCard=Box(surface,ShapeXXL,sideStack,20,18);
+        Grid.SetColumn(sideCard,2);
+        heroGrid.Children.Add(sideCard);
+        p.Children.Add(Gap(heroGrid,0,12));
+        // Symmetric 2x3 interactive plan grid.
+        Label(p,"Your plan");
         int count=hide.Count(x=>x);
-        LinkRow(p,1,"Appearance",count==0?"Keep your current Windows appearance":Summary(count,"feature","features")+" to turn off",0);
-        LinkRow(p,2,"Optional apps",scanned?apps.Count(x=>x.chosen)+" selected for removal"+(apps.Any(x=>x.Used)?"  •  Review apps you may have used":""):"Review apps installed on this account",2);
-        LinkRow(p,3,"Cache cleanup",Summary((user?1:0)+(system?1:0)+(prefetch?1:0),"category selected","categories selected"),1);
-        LinkRow(p,7,"Tune",picks.Count==0?"Privacy, gaming, power and desktop preferences":picks.Count+" changes selected",1);
-        LinkRow(p,4,"Windows",tune?"Reduce background activity":"No Windows tasks selected",3);
-        if(issues>0) p.Children.Add(Gap(Text("Check Activity for "+Summary(issues,"warning","warnings")+".",14,warn),10));
+        var grid=new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+        grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(10)});
+        grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+        grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        grid.RowDefinitions.Add(new RowDefinition{Height=new GridLength(10)});
+        grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        grid.RowDefinitions.Add(new RowDefinition{Height=new GridLength(10)});
+        grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        var tiles=new FrameworkElement[]{
+            PlanTile(1,"Appearance",count==0?"Look & Windows effects":Summary(count,"effect","effects")+" set to turn off",0),
+            PlanTile(2,"Optional apps",scanned?apps.Count(x=>x.chosen)+" selected"+(apps.Any(x=>x.Used)?" | Review used":""):"Review installed apps",1),
+            PlanTile(3,"Cache cleanup",Summary((user?1:0)+(system?1:0)+(prefetch?1:0),"category","categories")+" selected",0),
+            PlanTile(7,"Tune",picks.Count==0?"Privacy, gaming, power and taskbar":Summary(picks.Count,"change","changes")+" selected",1),
+            PlanTile(4,"Windows",tune?"Background activity reduced":"No Windows tasks selected",0),
+            PlanTile(6,"Restore","Undo settings or open recovery",1)
+        };
+        int[] cols={0,2,0,2,0,2}, rows={0,0,2,2,4,4};
+        for(int i=0;i<tiles.Length;i++){
+            Grid.SetColumn(tiles[i],cols[i]);
+            Grid.SetRow(tiles[i],rows[i]);
+            grid.Children.Add(tiles[i]);
+        }
+        p.Children.Add(grid);
+        if(issues>0) p.Children.Add(Gap(Text("Check Activity for "+Summary(issues,"warning","warnings")+".",13,warn,true),8));
     }
-    void LinkRow(StackPanel p,int n,string title,string desc,int color){
-        var row=Row(title,desc,Glyph("\uE76C",16,sub),navIcons[n],color);
-        var b=new Button{Content=row,Padding=new Thickness(0),Foreground=B(primary),HorizontalContentAlignment=HorizontalAlignment.Stretch};
+    Button PlanTile(int n,string title,string desc,int color){
+        var body=new DockPanel();
+        Right(body,Gap(Glyph("\uE76C",13,sub),0,0,10));
+        body.Children.Add(Gap(BadgeIcon(navIcons[n],color,40),0,0,0,12));
+        var txt=Stack();
+        txt.Children.Add(Text(title,14,ink,true));
+        txt.Children.Add(Gap(Text(desc,12,sub),2));
+        body.Children.Add(txt);
+        var card=Box(surface,ShapeXL,body,16,14);
+        var b=new Button{
+            Style=(Style)Application.Current.Resources["CardButton"],
+            Content=card,Padding=new Thickness(0),Foreground=B(primary),
+            HorizontalContentAlignment=HorizontalAlignment.Stretch,
+            Tag=new CornerRadius(ShapeXL)
+        };
         AutomationProperties.SetName(b,title+"   "+desc);
-        b.Click+=delegate{Draw(navNames[n]);};p.Children.Add(b);
+        b.Click+=delegate{Draw(navNames[n]);};
+        return b;
     }
     void Apps(StackPanel p){
-        if(!scanned){Note(p,busy?"Checking your installed apps…":"Scan again to see installed apps.");return;}
-        Note(p,"Switch on the apps you want to uninstall. Apps with signs of past use start off. Removing an app can erase local files and settings.");
+        if(!scanned){Note(p,busy?"Checking installed apps.":"Scan again to see installed apps.");return;}
+        Note(p,"Choose apps to uninstall. Apps with signs of past use start off. Removing an app can erase local files and settings.");
         if(!apps.Any())Note(p,"No matching apps found. Check Activity for scan details.");
         Browser(p,"Search installed apps",new[]{"All","Selected","Used","Available"},"All",x=>{},(list,group,q)=>{
-        foreach(var item in apps){
-            if(!Matches(item.name,q) || (group=="Selected"&&!item.chosen) || (group=="Used"&&!item.Used) || (group=="Available"&&item.state!="Remove"&&item.state!="Optional"))continue;
-            AppItem app=item;
-            string info=app.state=="Running"?"Open now. Close it before applying changes.":app.Used?"Local data found. You may have used this app.":app.state=="Optional"?"Optional. Keep this if you use it.":app.state=="Remove"?"No signs of use found.":"Protected or unavailable.";
-            FrameworkElement control;
-            if(app.state=="Keep")control=Text("Kept",14,sub);
-            else control=Switch("Remove "+app.name,app.chosen,chosen=>{
-                if(chosen && app.Used) {
-                    Confirm("Remove "+app.name+"?","You may have used this app before. Removing it can free space and reduce background activity. Windows may erase its settings, offline files and unsynced data.","Select for removal",()=>{app.chosen=true;Draw("Apps");});
-                    return false;
-                }
-                app.chosen=chosen;return true;
-            },"Remove","Keep");
-            list.Children.Add(Row(app.name,info,control));
-        }
-        if(list.Children.Count==0)Note(list,"No apps match.");
+            var items=Stack();
+            foreach(var item in apps){
+                if(!Matches(item.name,q) || (group=="Selected"&&!item.chosen) || (group=="Used"&&!item.Used) || (group=="Available"&&item.state!="Remove"&&item.state!="Optional"))continue;
+                AppItem app=item;
+                string info=app.state=="Running"?"Open now. Close it before applying changes.":app.Used?"Local data found. You may have used this app.":app.state=="Optional"?"Optional. Keep this if you use it.":app.state=="Remove"?"No signs of use found.":"Protected or unavailable.";
+                FrameworkElement control;
+                if(app.state=="Keep")control=Text("Kept",13,sub,true);
+                else control=Switch("Remove "+app.name,app.chosen,chosen=>{
+                    if(chosen && app.Used) {
+                        Confirm("Remove "+app.name+"?","You may have used this app before. Removing it can free space and reduce background activity. Windows may erase its settings, offline files and unsynced data.","Select for removal",()=>{app.chosen=true;Draw("Apps",DrawReason.LocalControl);});
+                        return false;
+                    }
+                    app.chosen=chosen;return true;
+                },"Remove","Keep");
+                items.Children.Add(Row(app.name,info,control));
+            }
+            if(items.Children.Count==0) Note(list,"No apps match.");
+            else { ApplyGroup(items); list.Children.Add(items); }
         });
-        p.Children.Add(Btn("Get more apps",()=>Draw("Get apps")));
+        p.Children.Add(Gap(Btn("Get more apps",()=>Draw("Get apps"),"\uE896",false,true),8));
     }
     void Review(StackPanel p){
-        Note(p,"Save your work and close open apps before applying these changes.");
         if(apps.Any(x=>x.Used&&!x.chosen)) {
             var kept=String.Join(", ",apps.Where(x=>x.Used&&!x.chosen).Select(x=>x.name));
-            p.Children.Add(Row("Keep apps you may have used?",kept+". Review them to choose which to remove.",Btn("Review apps",()=>Draw("Apps"),"",false,true)));
+            p.Children.Add(Gap(Row("Keep apps you may have used?",kept+". Review them to choose which to remove.",Btn("Review apps",()=>Draw("Apps"),"",false,true),"\uE71D",2),0,10));
         }
         if(!Any()) {Note(p,"Nothing selected. Choose an option in the sidebar.");return;}
-        if(hide.Any(x=>x))p.Children.Add(Row("Turn off",String.Join(", ",features.Where((s,i)=>hide[i])),null,navIcons[1],0));
-        if(picks.Count>0)p.Children.Add(Row("Tune",String.Join(", ",choices.Where(c=>picks.Contains(c[0])).Select(c=>c[2]))+". Some changes need a sign-out.",null,navIcons[7],0));
-        if(tune)p.Children.Add(Row("Reduce background activity","Limit game recording, selected background apps, suggested installs and personalization.",null,navIcons[4],3));
+        var plan=Stack();
+        if(hide.Any(x=>x))plan.Children.Add(Row("Turn off",String.Join(", ",features.Where((s,i)=>hide[i])),null,navIcons[1],0));
+        if(picks.Count>0)plan.Children.Add(Row("Tune",String.Join(", ",choices.Where(c=>picks.Contains(c[0])).Select(c=>c[2]))+". Some changes need a sign-out.",null,navIcons[7],3));
+        if(tune)plan.Children.Add(Row("Reduce background activity","Limit game recording, selected background apps, suggested installs and personalization.",null,navIcons[4],1));
         if(apps.Any(x=>x.chosen)){
-            p.Children.Add(Row("Uninstall for this account",String.Join(", ",apps.Where(x=>x.chosen).Select(x=>x.name)),null,navIcons[2],2));
-            p.Children.Add(Gap(Text("App settings and locally stored data may be permanently lost.",14,warn,true),5,11,10));
+            plan.Children.Add(Row("Uninstall for this account",String.Join(", ",apps.Where(x=>x.chosen).Select(x=>x.name)),null,navIcons[2],2));
         }
         var caches=new List<string>();
         if(user)caches.Add("Old temporary files and user caches ("+SizeText()+" estimated)");
         if(system)caches.Add("Windows temporary files and download cache");
         if(prefetch)caches.Add("Prefetch traces. Apps may open more slowly at first.");
-        if(caches.Count>0)p.Children.Add(Row("Clear caches",String.Join("\n",caches),null,navIcons[3],1));
+        if(caches.Count>0)plan.Children.Add(Row("Clear caches",String.Join("\n",caches),null,navIcons[3],1));
+        ApplyGroup(plan);
+        p.Children.Add(plan);
+        if(apps.Any(x=>x.chosen)){
+            p.Children.Add(Gap(Box(warnContainer,ShapeM,Text("App settings and locally stored data may be permanently lost.",13,warn,true),14,8),2,6));
+        }
         Label(p,"Before you apply");
+        var before=Stack();
         if(!AdminReady && (protect||system||prefetch))
-            p.Children.Add(Row("Account access only","Enable Windows maintenance for restore points and system cleanup. Your choices will stay here.",Btn("Allow admin access",RequestAdmin,"\uE7EF",false,true)));
-        Toggle(p,"Create a Windows restore point","If approval is declined or Windows cannot create one, Ripple Windows logs a warning and continues with your other changes.",protect,v=>protect=v);
-        if(system||prefetch)p.Children.Add(Gap(Text(AdminReady?"Windows maintenance runs separately. Account changes stay under your Windows user.":"Without admin approval, account changes, app removals, and user caches still run.",14,sub),13,5,6));
+            before.Children.Add(Row("Account access only","Enable Windows maintenance for restore points and system cleanup. Your choices will stay here.",Btn("Allow admin access",RequestAdmin,"\uE7EF",false,true),"\uE7EF",2));
+        Toggle(before,"Create a Windows restore point","If approval is declined or Windows cannot create one, Ripple logs a warning and continues with your other changes.",protect,v=>protect=v);
+        ApplyGroup(before);
+        p.Children.Add(before);
+        if(system||prefetch)p.Children.Add(Gap(Text(AdminReady?"Windows maintenance runs separately. Account changes stay under your Windows user.":"Without admin approval, account changes, app removals and user caches still run.",13,sub),6,4,4));
         var bar=Stack(true);bar.HorizontalAlignment=HorizontalAlignment.Right;
         bar.Children.Add(Btn("Back",()=>Draw("Overview")));
-        bar.Children.Add(Btn("Apply changes",()=>{
+        bar.Children.Add(Gap(Btn("Apply changes",()=>{
             if(!AdminReady && (protect || system || prefetch)){
                 if(picks.Count==0 && !user && !tune && !hide.Any(x=>x) && !apps.Any(x=>x.chosen)){RequestAdmin();return;}
                 Confirm("Apply account changes only?","Windows cleanup and restore points will be skipped. Selected app removals, account settings and user cache cleanup will still run. Removed app data cannot be recovered by Ripple.","Apply to my account",()=>Run("apply"));
             } else if(protect)Run("apply");
-            else Confirm("Continue without a new restore point?","Ripple Windows will still save your preference settings. Removed app data and cleared caches cannot be recovered by Ripple Windows.","Continue",()=>Run("apply"));
-        },"\uE73E",true));
-        p.Children.Add(Gap(bar,20));
+            else Confirm("Continue without a new restore point?","Ripple Windows will still save your preference settings. Removed app data and cleared caches cannot be recovered.","Continue",()=>Run("apply"));
+        },"\uE73E",true),0,0,8));
+        p.Children.Add(Gap(bar,14));
     }
     void RestorePage(StackPanel p){
-        if(!AdminReady)p.Children.Add(Btn("Allow admin access",RequestAdmin));
-        Note(p,"Start with preferences if a Windows setting changed. For a wider problem, use a restore point from before the change.");
-        var undo=Btn("Undo settings",()=>Confirm("Undo Ripple Windows settings?","Restore saved preferences for this account across Ripple Windows runs. Settings changed since then are left alone. This does not reinstall apps or recover files.","Restore",()=>Run("restore")),"",true);
+        Note(p,"Start with preferences if a Windows setting changed. For wider issues, use a restore point from before the change.");
+        var mainGroup=Stack();
+        if(!AdminReady) mainGroup.Children.Add(Row("Account access only","Allow admin access to create Windows restore points.",Btn("Allow admin access",RequestAdmin,"\uE7EF",false,true),"\uE7EF",2));
+        var undo=Btn("Undo settings",()=>Confirm("Undo Ripple Windows settings?","Restore saved preferences for this account across Ripple runs. Settings changed since then are left alone. This does not reinstall apps or recover files.","Restore",()=>Run("restore")),"",true);
         undo.IsEnabled=!busy;
-        p.Children.Add(Row("Ripple Windows preferences","Restore your saved appearance and background settings.",undo,"\uE7A7",0));
+        mainGroup.Children.Add(Row("Ripple Windows preferences","Restore saved appearance and background settings.",undo,"\uE7A7",0));
+        ApplyGroup(mainGroup);
+        p.Children.Add(mainGroup);
         Label(p,"Windows recovery");
+        var recovery=Stack();
         var create=Btn("Create point",()=>{if(!AdminReady)RequestAdmin();if(AdminReady)Run("checkpoint");},"",false,true);
         create.IsEnabled=!busy;
-        p.Children.Add(Row("Save the current system state","Windows may limit new restore points to one per day. This requires administrator approval.",create));
-        p.Children.Add(Row("System Protection","Check whether Windows can save restore points for your system drive.",Btn("Check settings",()=>Open(Path.Combine(Environment.SystemDirectory,"SystemPropertiesProtection.exe")),"",false,true)));
-        p.Children.Add(Row("Windows System Restore","Choose a point in the Windows wizard. Restoring can affect drivers, settings and installed programs and restart your PC.",Btn("Open wizard",()=>Open(Path.Combine(Environment.SystemDirectory,"rstrui.exe")),"",false,true)));
+        recovery.Children.Add(Row("Save the current system state","Windows may limit new restore points to one per day. Requires administrator approval.",create));
+        recovery.Children.Add(Row("System Protection","Check whether Windows can save restore points for your system drive.",Btn("Check settings",()=>Open(Path.Combine(Environment.SystemDirectory,"SystemPropertiesProtection.exe")),"",false,true)));
+        recovery.Children.Add(Row("Windows System Restore","Choose a point in the Windows wizard. Restoring can affect drivers, settings and installed programs.",Btn("Open wizard",()=>Open(Path.Combine(Environment.SystemDirectory,"rstrui.exe")),"",false,true)));
+        ApplyGroup(recovery);
+        p.Children.Add(recovery);
         Label(p,"Removed apps");
-        Note(p,"Look for removed apps in Microsoft Store. Availability varies. Reinstalling cannot guarantee recovery of local app data. Cleared caches are not backed up.");
-        var names=RemovedApps();
-        foreach(string name in names){
-            string query=Uri.EscapeDataString(name);
-            p.Children.Add(Row(name,"Previously removed by Ripple Windows",Btn("Find in Store",()=>Open("ms-windows-store://search/?query="+query),"",false,true)));
-        }
-        if(names.Count==0)p.Children.Add(Btn("Open Microsoft Store",()=>Open("ms-windows-store://home"),"\uE719",false,true));
+        Note(p,"Look for removed apps in Microsoft Store. Availability varies and local app data cannot be guaranteed.");
+        var history=Stack();
+        p.Children.Add(history);
+        history.Children.Add(Text("Reading recent logs…",13,sub));
+        System.Threading.ThreadPool.QueueUserWorkItem(delegate{
+            SortedSet<string> names;
+            try {names=RemovedApps();}catch(Exception){names=new SortedSet<string>();}
+            Dispatcher.BeginInvoke(new Action(()=>{
+                if(page!="Restore"||!history.IsLoaded)return;
+                history.Children.Clear();
+                foreach(string name in names){
+                    string query=Uri.EscapeDataString(name);
+                    history.Children.Add(Row(name,"Previously removed by Ripple Windows",Btn("Find in Store",()=>Open("ms-windows-store://search/?query="+query),"",false,true)));
+                }
+                if(names.Count>0)ApplyGroup(history);
+                else history.Children.Add(Btn("Open Microsoft Store",()=>Open("ms-windows-store://home"),"\uE719",false,true));
+            }));
+        });
     }
     Button LinkBtn(string label,Action click,double size,string color){
         var b=new Button{
@@ -227,86 +492,105 @@ partial class RippleWindows {
         b.Click+=delegate {click();};
         return b;
     }
-    FrameworkElement AccountCard(){
+    FrameworkElement AccountCard(bool allowCompact=true){
+        if(allowCompact && railCollapsed){
+            string tip=account.IsSignedIn?(account.DisplayName+" ("+account.email+")"):"Offline mode. Click to sign in.";
+            var b=Tool(tip,"\uE77B",()=>{ if(account.IsSignedIn) SignOut(); else OpenSignIn(); },account.IsSignedIn);
+            b.Width=28;b.Height=28;
+            b.HorizontalAlignment=HorizontalAlignment.Center;
+            b.IsEnabled=!changing;
+            return b;
+        }
         var inner=Stack();
         if(account.IsSignedIn){
-            var nameText=Text(account.DisplayName,13,ink,true);
+            var nameText=Text(account.DisplayName,13,onTone,true);
             nameText.TextWrapping=TextWrapping.NoWrap;nameText.TextTrimming=TextTrimming.CharacterEllipsis;
             var emailText=Text(account.email,11,sub);
             emailText.TextWrapping=TextWrapping.NoWrap;emailText.TextTrimming=TextTrimming.CharacterEllipsis;
             inner.Children.Add(nameText);
-            inner.Children.Add(Gap(emailText,1,8));
-            var outBtn=LinkBtn("Sign out",()=>SignOut(),13,primary);
+            inner.Children.Add(Gap(emailText,1,6));
+            var outBtn=LinkBtn("Sign out",()=>SignOut(),12,primary);
             outBtn.HorizontalAlignment=HorizontalAlignment.Left;
             outBtn.IsEnabled=!changing;
             inner.Children.Add(outBtn);
-            return Box(tone,16,inner,12,10);
+            return Box(tone,ShapeL,inner,12,10);
         }
-        var label=Text("Offline mode",12,sub,true);
-        inner.Children.Add(Gap(label,0,6));
+        var row=new DockPanel();
         var inBtn=Btn("Sign in",()=>OpenSignIn(),"\uE77B",false,true);
-        inBtn.Height=32;inBtn.Padding=Pad(12,0);inBtn.HorizontalAlignment=HorizontalAlignment.Left;
+        inBtn.Height=30;inBtn.Padding=Pad(11,0);
         inBtn.IsEnabled=!changing;
-        inner.Children.Add(inBtn);
-        return Box(shade,16,inner,12,10);
+        Right(row,inBtn);
+        row.Children.Add(Text("Offline",12,sub,true));
+        return Box(surfaceHigh,ShapeL,row,12,8);
     }
     void DrawWelcome(){
         var root=new Grid{Background=B(bg)};
-        var card=Stack();
-        card.HorizontalAlignment=HorizontalAlignment.Center;
-        card.VerticalAlignment=VerticalAlignment.Center;
-        var art=Mark(true);art.MaxHeight=135;art.HorizontalAlignment=HorizontalAlignment.Center;
-        card.Children.Add(Gap(art,0,14));
-        var title=Text("Ripple Windows",32,ink,true);title.TextAlignment=TextAlignment.Center;title.HorizontalAlignment=HorizontalAlignment.Center;
-        card.Children.Add(title);
-        var tagline=Text("Windows debloater toolkit",15,sub);tagline.TextAlignment=TextAlignment.Center;tagline.HorizontalAlignment=HorizontalAlignment.Center;
-        card.Children.Add(Gap(tagline,4,26));
+        // Split 2-column Material 3 Expressive welcome card.
+        var split=new Grid();
+        split.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1.05,GridUnitType.Star)});
+        split.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+        var brandSide=Stack();
+        brandSide.VerticalAlignment=VerticalAlignment.Center;
+        var art=Mark(true);art.Width=92;art.Height=92;art.HorizontalAlignment=HorizontalAlignment.Left;
+        brandSide.Children.Add(Gap(art,0,16));
+        brandSide.Children.Add(Text("Ripple Windows",28,onTone,true));
+        var tagline=Text("Clean, tune and repair Windows.",14,onTone);tagline.Opacity=0.82;
+        brandSide.Children.Add(Gap(tagline,6,0));
+        var leftPanel=Box(tone,ShapeXL,brandSide,34,36);
+        Grid.SetColumn(leftPanel,0);
+        split.Children.Add(leftPanel);
+        var authSide=Stack();
+        authSide.VerticalAlignment=VerticalAlignment.Center;
+        authSide.HorizontalAlignment=HorizontalAlignment.Stretch;
         if(authBusy){
-            var line=new Grid{Height=6,Width=260,ClipToBounds=true,Background=B(tone),HorizontalAlignment=HorizontalAlignment.Center};
-            track=Box(primary,3,null);track.Width=84;track.HorizontalAlignment=HorizontalAlignment.Left;
-            line.Children.Add(track);
-            card.Children.Add(Gap(line,4,14));
-            line.SizeChanged+=delegate{if(track!=null && track.Parent==line)ProgressWidth();};
-            stageLabel=Text(authStatus,14,sub,true);stageLabel.TextAlignment=TextAlignment.Center;stageLabel.HorizontalAlignment=HorizontalAlignment.Center;
-            card.Children.Add(Gap(stageLabel,0,18));
+            authSide.Children.Add(Text("Signing in",18,ink,true));
+            authSide.Children.Add(Gap(ProgressIndicator(),12,12));
+            stageLabel=Text(authStatus,13,sub);
+            authSide.Children.Add(Gap(stageLabel,0,18));
             var cancel=Btn("Cancel",()=>CancelSignIn(),"",false,true);
-            cancel.HorizontalAlignment=HorizontalAlignment.Center;cancel.MinWidth=160;
-            card.Children.Add(cancel);
+            cancel.HorizontalAlignment=HorizontalAlignment.Left;cancel.MinWidth=130;
+            authSide.Children.Add(cancel);
         } else {
+            authSide.Children.Add(Text("Get started",20,ink,true));
+            authSide.Children.Add(Gap(Text("Back up first. Removing apps or clearing files can permanently erase data.",13,sub),6,8));
             var google=Btn("Sign in with Google",()=>StartSignIn(),"\uE77B",true);
-            google.HorizontalAlignment=HorizontalAlignment.Center;google.MinWidth=240;google.Height=48;
-            card.Children.Add(google);
-            var offline=LinkBtn("Continue offline",ContinueOffline,14,primary);
-            offline.HorizontalAlignment=HorizontalAlignment.Center;
-            card.Children.Add(Gap(offline,10,0));
+            google.Height=44;google.HorizontalContentAlignment=HorizontalAlignment.Center;
+            var offline=Btn("Continue offline",ContinueOffline,"",false,true);
+            offline.Height=42;offline.HorizontalContentAlignment=HorizontalAlignment.Center;
+            ConsentRow(authSide,google,offline);
+            authSide.Children.Add(google);
+            authSide.Children.Add(Gap(offline,10,0));
             if(authError!=""){
-                var err=Text(authError,13,warn,true);err.TextAlignment=TextAlignment.Center;err.MaxWidth=360;err.HorizontalAlignment=HorizontalAlignment.Center;
-                card.Children.Add(Gap(err,16,0));
+                authSide.Children.Add(Gap(Text(authError,12,warn,true),14,0));
             }
+            var logNote=Text("Logs stay on this PC. Google sign-in is optional.",12,sub);
+            authSide.Children.Add(Gap(logNote,22,0));
         }
-        var logNote=Text("Default log folder is "+LogFolderCandidates()[0],12,sub);logNote.TextAlignment=TextAlignment.Center;logNote.HorizontalAlignment=HorizontalAlignment.Center;
-        card.Children.Add(Gap(logNote,22,0));
-        var box=Box(surface,30,card,56,42);
-        box.MaxWidth=460;
-        box.HorizontalAlignment=HorizontalAlignment.Center;
-        box.VerticalAlignment=VerticalAlignment.Center;
-        box.Margin=new Thickness(24);
-        root.Children.Add(new ScrollViewer{Content=box,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
+        var rightPanel=Box(surface,ShapeXL,authSide,34,36);
+        Grid.SetColumn(rightPanel,1);
+        split.Children.Add(rightPanel);
+        var shell=new Border{
+            Background=B(surface),CornerRadius=new CornerRadius(ShapeXXL),
+            Padding=new Thickness(8),Child=split,MaxWidth=720,MinHeight=340,
+            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
+            Margin=new Thickness(24)
+        };
+        root.Children.Add(new ScrollViewer{Content=shell,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
         ShowBody(root);
-        Enter(box);
+        EnterDialog(shell);
     }
     static SortedSet<string> RemovedApps(){
         var names=new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         var folders=new List<string>{
             LogFolderCandidates()[0],
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Wisor","Logs"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Wisor")
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Ripple Windows","Logs"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Ripple Windows")
         };
         foreach(string dirPath in folders){
             var folder=new DirectoryInfo(dirPath);
             try {
                 if(!folder.Exists || (folder.Attributes&FileAttributes.ReparsePoint)!=0)continue;
-                var files=folder.GetFiles("wisor-*.log").Concat(folder.GetFiles("run-*.log"))
+                var files=folder.GetFiles("ripple-windows-*.log").Concat(folder.GetFiles("run-*.log"))
                     .OrderByDescending(x=>x.LastWriteTimeUtc).Take(50);
                 foreach(var f in files){
                     if((f.Attributes&FileAttributes.ReparsePoint)!=0 || f.Length>2*1024*1024)continue;
@@ -331,86 +615,84 @@ partial class RippleWindows {
         foreach(string dir in LogFolderCandidates()){
             if(Directory.Exists(dir)) return dir;
         }
-        string legacy=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Wisor");
+        string legacy=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Ripple Windows");
         return Directory.Exists(legacy)?legacy:"";
     }
     void Activity(StackPanel p){
         if(busy){
-            stageLabel=Text(stage,22,ink,true);p.Children.Add(Gap(stageLabel,4,12,4));
-            var line=new Grid{Height=6,ClipToBounds=true,Background=B(tone)};
-            track=Box(primary,3,null);track.Width=110;track.HorizontalAlignment=HorizontalAlignment.Left;
-            line.Children.Add(track);p.Children.Add(Gap(line,0,16));
-            line.SizeChanged+=delegate{if(track!=null && track.Parent==line)ProgressWidth();};
+            stageLabel=Text(stage,18,ink,true,true);p.Children.Add(Gap(stageLabel,2,10,2));
+            p.Children.Add(Gap(ProgressIndicator(),0,14));
+            if(repairing)p.Children.Add(StopButton());
+            Note(p,stopSignal.WaitOne(0)?"Stopping after the current step. Leave the app open.":repairing?"Cancel finishes the current Windows tool and prevents an automatic restart.":changing?"Cancel stops at a safe point. Completed installs, removals and file cleanup can’t be undone automatically.":"You can cancel this scan at any time.");
+        } else if(cancelled){
+            p.Children.Add(Gap(Box(tone,ShapeXL,Text("Cancelled. Check the log for completed steps and any restored settings.",15,onTone,true),16,14),0,12));
         } else if(blocked || error!=""){
-            string bannerBg=dark?"#3A211D":"#FFE2DD";
             string badgeBg=dark?"#5A2D26":"#FFC7BF";
-            string accent=dark?"#FFB59F":"#963622";
             string heading=blocked?"Restore point unavailable":"Failed";
             string detail=error!=""?error:"Ripple Windows could not finish. Check the activity log below for details.";
             var row=new DockPanel();
-            var badge=Box(badgeBg,19,Glyph("\uEA39",20,accent));badge.Width=badge.Height=44;
-            row.Children.Add(Gap(badge,0,0,0,16));
+            var badge=Box(badgeBg,ShapeM,Glyph("\uEA39",19,warn));badge.Width=badge.Height=40;
+            row.Children.Add(Gap(badge,0,0,0,14));
             var text=Stack();
-            text.Children.Add(Text(heading,18,ink,true));
-            text.Children.Add(Gap(Text(detail,14,sub),3));
+            text.Children.Add(Text(heading,16,ink,true));
+            text.Children.Add(Gap(Text(detail,13,sub),2));
             row.Children.Add(text);
             stageLabel=null;
-            p.Children.Add(Gap(Box(bannerBg,20,row,18,16),0,14));
-            if(blocked) p.Children.Add(Row("No settings or apps changed","Windows may already have a recent point. You can check protection or return to Review to change your choice.",Btn("Restore options",()=>Draw("Restore"),"",false,true)));
+            p.Children.Add(Gap(Box(warnContainer,ShapeXL,row,16,14),0,12));
+            if(blocked) p.Children.Add(Gap(Row("No settings or apps changed","Windows may already have a recent point. Check protection or return to Review.",Btn("Restore options",()=>Draw("Restore"),"",false,true)),0,8));
         } else if(issues>0){
-            string bannerBg=dark?"#3B301B":"#FFF0D4";
             string badgeBg=dark?"#5B4824":"#FFE0A8";
-            string accent=dark?"#FFD27D":"#7C4E00";
             var row=new DockPanel();
-            var badge=Box(badgeBg,19,Glyph("\uE7BA",20,accent));badge.Width=badge.Height=44;
-            row.Children.Add(Gap(badge,0,0,0,16));
+            var badge=Box(badgeBg,ShapeM,Glyph("\uE7BA",19,caution));badge.Width=badge.Height=40;
+            row.Children.Add(Gap(badge,0,0,0,14));
             var text=Stack();
-            text.Children.Add(Text("Completed with "+Summary(issues,"warning","warnings"),18,ink,true));
-            text.Children.Add(Gap(Text("Review the activity log below for details.",14,sub),3));
+            text.Children.Add(Text("Completed with "+Summary(issues,"warning","warnings"),16,ink,true));
+            text.Children.Add(Gap(Text("Review the activity log below for details.",13,sub),2));
             row.Children.Add(text);
             stageLabel=null;
-            p.Children.Add(Gap(Box(bannerBg,20,row,18,16),0,14));
+            p.Children.Add(Gap(Box(cautionContainer,ShapeXL,row,16,14),0,12));
         } else if(complete || scanned || checkpoint){
-            string detail=auxiliary?stage:complete?(restore?stage+".":"All selected changes finished. Restart when convenient. Ripple Windows will not restart Windows."):(stage!=""?stage+".":"Ready.");
+            string detail=auxiliary?stage:complete?(restore?stage+".":"Selected changes finished. Restart when convenient."):(stage!=""?stage+".":"Ready.");
             var row=new DockPanel();
-            var badge=Box(dark?"#1D5C49":"#A6ECD2",19,Glyph("\uE73E",20,primary));badge.Width=badge.Height=44;
-            row.Children.Add(Gap(badge,0,0,0,16));
+            var badge=Box(surfaceLowest,ShapeM,Glyph("\uE73E",19,primary));badge.Width=badge.Height=40;
+            row.Children.Add(Gap(badge,0,0,0,14));
             var text=Stack();
-            text.Children.Add(Text("Completed",18,ink,true));
-            text.Children.Add(Gap(Text(detail,14,sub),3));
+            text.Children.Add(Text("Completed",16,ink,true));
+            text.Children.Add(Gap(Text(detail,13,sub),2));
             row.Children.Add(text);
             stageLabel=null;
-            p.Children.Add(Gap(Box(tone,20,row,18,16),0,14));
+            p.Children.Add(Gap(Box(tone,ShapeXL,row,16,14),0,12));
         } else {
-            stageLabel=Text(stage!=""?stage:"No runs yet",22,ink,true);p.Children.Add(Gap(stageLabel,4,12,4));
+            stageLabel=Text(stage!=""?stage:"No runs yet",18,ink,true);p.Children.Add(Gap(stageLabel,2,10,2));
         }
-        var head=new DockPanel();
-        Right(head,Tool("Copy output","\uE8C8",()=>{try{Clipboard.SetText(transcript.ToString());}catch(Exception ex){MessageBox.Show(ex.Message);}}));
-        head.Children.Add(Text("Activity log",16,ink,true));p.Children.Add(head);
-        consoleBox=new TextBox{IsReadOnly=true,Height=280,FontFamily=new FontFamily("Consolas"),FontSize=14,
-            Background=B("#0D211B"),Foreground=B("#D3F5E7"),BorderThickness=new Thickness(0),TextWrapping=TextWrapping.Wrap,
-            VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Text=transcript.ToString()};
-        p.Children.Add(Box("#0D211B",20,consoleBox,16,16));
-        if(!String.IsNullOrEmpty(logPath)) p.Children.Add(Gap(Text("Log file: "+logPath,12,sub),10,4,4));
-        var actions=Stack(true);
+        // Floating pill toolbar for log actions.
+        var toolbar=new DockPanel();
+        var acts=Stack(true);
+        acts.Children.Add(Tool("Copy output","\uE8C8",()=>{try{Clipboard.SetText(transcript.ToString());}catch(Exception ex){MessageBox.Show(ex.Message);}},true));
+        if(logPath!="") acts.Children.Add(Gap(Btn("Open log",()=>Open(logPath),"",false,true),0,0,6));
         string dir=CurrentLogFolder();
-        if(!String.IsNullOrEmpty(dir)){
-            actions.Children.Add(Btn("Open log folder",()=>Open(dir),"\uE838"));
-        }
-        if(!repairing && !AdminReady && transcript.ToString().IndexOf("administrator",StringComparison.OrdinalIgnoreCase)>=0){
-            actions.Children.Add(Gap(Btn("Allow admin access",RequestAdmin,"\uE7EF",false,true),0,0,10));
-        }
-        if(actions.Children.Count>0) p.Children.Add(Gap(actions,6));
+        if(!String.IsNullOrEmpty(dir)) acts.Children.Add(Gap(Btn("Open log folder",()=>Open(dir),"\uE838",false,true),0,0,6));
+        if(!repairing && !AdminReady && transcript.ToString().IndexOf("administrator",StringComparison.OrdinalIgnoreCase)>=0)
+            acts.Children.Add(Gap(Btn("Allow admin access",RequestAdmin,"\uE7EF",false,true),0,0,6));
+        Right(toolbar,acts);
+        toolbar.Children.Add(Text("Activity log",14,ink,true));
+        p.Children.Add(Gap(toolbar,2,8,2));
+        consoleBox=new TextBox{IsReadOnly=true,Height=290,FontFamily=new FontFamily("Consolas"),FontSize=13,
+            Background=B("#121114"),Foreground=B("#ECE7EA"),BorderThickness=new Thickness(0),TextWrapping=TextWrapping.Wrap,
+            VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Text=transcript.ToString()};
+        p.Children.Add(Box("#121114",ShapeL,consoleBox,16,14));
+        if(!String.IsNullOrEmpty(logPath)) p.Children.Add(Gap(Text("Log file: "+logPath,11,sub),8,0,4));
     }
     void Confirm(string heading,string detail,string yes,Action apply){
-        var dialog=new Window{Owner=this,Title="Ripple Windows",Width=450,SizeToContent=SizeToContent.Height,ShowInTaskbar=false,
+        var dialog=new Window{Owner=this,Title="Ripple Windows",Width=440,SizeToContent=SizeToContent.Height,ShowInTaskbar=false,
             FontFamily=FontFamily,WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.NoResize,Background=B(surface)};
-        var s=Stack();s.Margin=new Thickness(26);s.Children.Add(Text(heading,24));s.Children.Add(Gap(new ScrollViewer{Content=Text(detail,15,sub),MaxHeight=Math.Min(300,SystemParameters.WorkArea.Height*0.45),VerticalScrollBarVisibility=ScrollBarVisibility.Auto},13,25));
+        dialog.SourceInitialized+=delegate{TintCaption(dialog);};
+        var s=Stack();s.Margin=new Thickness(24);
+        s.Children.Add(Text(heading,20,ink,true));
+        s.Children.Add(Gap(new ScrollViewer{Content=Text(detail,14,sub),MaxHeight=Math.Min(300,SystemParameters.WorkArea.Height*0.45),VerticalScrollBarVisibility=ScrollBarVisibility.Auto},10,22));
         var bar=Stack(true);bar.HorizontalAlignment=HorizontalAlignment.Right;
         var cancel=Btn("Cancel",()=>dialog.DialogResult=false);cancel.IsCancel=true;
-        bar.Children.Add(cancel);bar.Children.Add(Btn(yes,()=>dialog.DialogResult=true,"",true));s.Children.Add(bar);
-        dialog.Content=s;Enter(s);if(dialog.ShowDialog()==true)apply();
+        bar.Children.Add(cancel);bar.Children.Add(Gap(Btn(yes,()=>dialog.DialogResult=true,"",true),0,0,8));s.Children.Add(bar);
+        dialog.Content=s;EnterDialog(s);if(dialog.ShowDialog()==true)apply();
     }
 }
-
-

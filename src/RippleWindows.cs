@@ -37,7 +37,7 @@ partial class RippleWindows : Window {
     bool user=true,system=true,prefetch=false,tune=true;
     bool busy,scanned,changing,complete,dark,restore,needsScan,profileLoaded;
     bool protect=true,blocked,checkpoint;
-    bool authBusy;
+    bool authBusy,railCollapsed,railPinned;
     int issues,windowsBuild,preferenceCount,percent=-1;
     long files,bytes;
     string stage="",logPath="",error="",page="Overview",authStatus="",authError="";
@@ -80,21 +80,13 @@ partial class RippleWindows : Window {
 #else
             if(args.Length>0 && args[0]=="--apply-update")return ApplyUpdate(args);
             bool first;
-            appMutex = new Mutex(true, @"Local\WisorDesktop-003", out first);
+            appMutex = new Mutex(true, @"Local\RippleWindowsDesktop", out first);
             if (!first) { MessageBox.Show("Ripple Windows is already open.","Ripple Windows"); return 0; }
             try {
                 var w=new RippleWindows();
                 w.account = GoogleAuthService.LoadAccount();
                 w.Loaded += delegate {
-                    w.StartReleaseChecks();
-                    if(w.ResumeRepair())return;
-                    OpenSession();
-                    if (w.account.IsSignedIn || w.account.mode=="offline") {
-                        w.Draw("Overview");
-                        w.Run("scan");
-                    } else {
-                        w.Draw("Welcome");
-                    }
+                    w.EnterApp();
                 };
                 return app.Run(w);
             } finally {
@@ -123,18 +115,30 @@ partial class RippleWindows : Window {
     void FollowTheme(bool useDark){
         if(dark==useDark)return;
         dark=useDark;
-        Background=B(bg);
-        if(Content!=null)Draw(page);
+        Background=B(bg);TintCaption(this);
+        if(Content!=null)Draw(page,DrawReason.ThemeChange);
     }
     IntPtr ThemeNotice(IntPtr hwnd,int msg,IntPtr wp,IntPtr lp,ref bool handled){
-        if(msg==0x001A || msg==0x031A) // WM_SETTINGCHANGE, WM_THEMECHANGED
-            Dispatcher.BeginInvoke(new Action(()=>FollowTheme(WindowsDark())));
+        if(msg==0x001A || msg==0x031A){ // WM_SETTINGCHANGE, WM_THEMECHANGED
+            Dispatcher.BeginInvoke(new Action(delegate {
+                RefreshMotionPreference();
+                if(themeMode=="system") FollowTheme(WindowsDark());
+            }));
+        }
         return IntPtr.Zero;
     }
     RippleWindows(){
-        dark=WindowsDark();
-        SourceInitialized+=delegate { ((HwndSource)PresentationSource.FromVisual(this)).AddHook(ThemeNotice); };
-        Activated+=delegate { FollowTheme(WindowsDark()); };
+        LoadLook();
+        dark=EffectiveDark();
+        SourceInitialized+=delegate {
+            TintCaption(this);
+            var source=HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
+            if(source!=null)source.AddHook(ThemeNotice);
+        };
+        Activated+=delegate {
+            RefreshMotionPreference();
+            if(themeMode=="system") FollowTheme(WindowsDark());
+        };
         Title="Ripple Windows (Beta)   •   v0.1.0";
         Width=Math.Min(1100,SystemParameters.WorkArea.Width);
         Height=Math.Min(796,SystemParameters.WorkArea.Height);
@@ -143,13 +147,29 @@ partial class RippleWindows : Window {
         FontFamily=new FontFamily(new Uri(AppDomain.CurrentDomain.BaseDirectory),"./#Roboto, Segoe UI");
         TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
         UseLayoutRounding=true;
-        Background=B(bg);
+        Background=B(bg);TintCaption(this);
+        SizeChanged+=delegate { UpdateRailMode(); };
         Closing += delegate(object s, System.ComponentModel.CancelEventArgs e){
             if(updating){ e.Cancel=true; return; }
             if(changing) { e.Cancel=true; MessageBox.Show(this,"Wait for Windows to finish. You can minimize Ripple Windows while it works.","Ripple Windows"); return; }
             if(restartTimer!=null)restartTimer.Stop();
+            if(activeProgress!=null)activeProgress.SetState(percent,false);
             if(authBusy) authService.Cancel();
         };
+    }
+    void UpdateRailMode(){
+        if(railPinned)return;
+        bool wantCompact=ActualWidth>0 && ActualWidth<900;
+        if(wantCompact!=railCollapsed){
+            railCollapsed=wantCompact;
+            if(railBorder!=null) ApplyRailState(motion);
+        }
+    }
+    void ToggleRail(){
+        railPinned=true;
+        railCollapsed=!railCollapsed;
+        if(railBorder!=null) ApplyRailState(motion);
+        else Draw(page,DrawReason.RailToggle);
     }
     static bool IsSafeDirectory(string path) {
         try {
@@ -167,8 +187,8 @@ partial class RippleWindows : Window {
     }
     static string[] LogFolderCandidates() {
         return new string[] {
-            Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), "Wisor", "Logs"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Wisor", "Logs")
+            Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), "Ripple Windows", "Logs"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ripple Windows", "Logs")
         };
     }
     static string ResolveLogFolder() {
@@ -176,7 +196,7 @@ partial class RippleWindows : Window {
             try {
                 Directory.CreateDirectory(dir);
                 if (!IsSafeDirectory(dir)) continue;
-                string probe = Path.Combine(dir, ".wisor-probe-" + Guid.NewGuid().ToString("N"));
+                string probe = Path.Combine(dir, ".ripple-windows-probe-" + Guid.NewGuid().ToString("N"));
                 File.Open(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None).Dispose();
                 File.Delete(probe);
                 return dir;
@@ -188,13 +208,16 @@ partial class RippleWindows : Window {
         try {
             string dir = ResolveLogFolder();
             if (String.IsNullOrEmpty(dir)) return;
-            string file = Path.Combine(dir, "wisor-auth.log");
+            string file = Path.Combine(dir, "ripple-windows-auth.log");
             string line = "[" + DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture) + "] [AUTH] " + message + Environment.NewLine;
+            if(File.Exists(file)&&(File.GetAttributes(file)&FileAttributes.ReparsePoint)!=0)return;
             File.AppendAllText(file, line, Encoding.UTF8);
         } catch (Exception) { }
     }
     void StartSignIn() {
-        if (authBusy || changing) return;
+        if (authBusy || changing || !accepted) return;
+        authService.Prepare();
+        signInCancelled=false;
         authBusy = true;
         authError = "";
         authStatus = "Opening Google sign-in in your browser…";
@@ -208,11 +231,13 @@ partial class RippleWindows : Window {
                 Dispatcher.BeginInvoke(new Action(() => {
                     authBusy = false;
                     authStatus = "";
+                    if(signInCancelled){authError="Sign-in cancelled.";Draw("Welcome");return;}
+                    try {GoogleAuthService.SaveAccount(result);}
+                    catch(Exception){authError="Couldn’t save the profile. Check your local account folder.";Draw("Welcome");return;}
                     authError = "";
                     account = result;
                     LogAuthEvent("Signed in with Google");
-                    Draw("Overview");
-                    if (!scanned && !busy) Run("scan");
+                    EnterApp();
                 }));
             } catch (OperationCanceledException) {
                 Dispatcher.BeginInvoke(new Action(() => {
@@ -226,27 +251,29 @@ partial class RippleWindows : Window {
                 Dispatcher.BeginInvoke(new Action(() => {
                     authBusy = false;
                     authStatus = "";
-                    authError = ex.Message;
+                    authError = signInCancelled?"Sign-in cancelled.":ex.Message;
                     LogAuthEvent("Google sign-in failed");
                     Draw("Welcome");
                 }));
             }
         });
     }
+    bool signInCancelled;
     void CancelSignIn() {
         if (!authBusy) return;
+        signInCancelled=true;
         authService.Cancel();
     }
     void ContinueOffline() {
-        if(authBusy || changing) return;
-        account=new AccountState{mode="offline"};
+        if(authBusy || changing || !accepted) return;
+        account=new AccountState{mode="offline",terms=TermsRevision};
         try { GoogleAuthService.SaveAccount(account); }
         catch(Exception ex) { Debug.WriteLine(ex.Message); }
-        Draw("Overview");
-        Run("scan");
+        EnterApp();
     }
     void OpenSignIn() {
         if (changing) return;
+        accepted=false;
         authError = "";
         authStatus = "";
         Draw("Welcome");
@@ -256,6 +283,7 @@ partial class RippleWindows : Window {
         string prev = account.LogLabel;
         GoogleAuthService.ClearAccount();
         account = new AccountState();
+        accepted=false;
         authError = "";
         authStatus = "";
         LogAuthEvent("Signed out: " + prev);
@@ -280,14 +308,14 @@ partial class RippleWindows : Window {
         if((mode=="restore"||mode=="checkpoint")&&page!="Restore")return;
         auxiliary=false;
         string plan=Plan(mode);
-        gotDone=false;repairing=mode=="repair";
+        ResetStop();gotDone=false;repairing=mode=="repair";
         blocked=false;checkpoint=mode=="checkpoint";
         changing=mode!="scan"; restore=mode=="restore";
         if(!changing) { apps.Clear(); scanned=false; needsScan=false; files=bytes=0; }
         busy=true; complete=false; error=logPath=""; issues=0; percent=-1;
         stage=repairing?"Preparing Windows repair":changing ? "Preparing changes" : "Checking your PC";
         transcript.Clear();
-        Draw(repairing?"Repair":changing?"Activity":"Overview");
+        Draw(repairing?"Repair":changing?"Activity":"Overview",DrawReason.StateUpdate);
         ThreadPool.QueueUserWorkItem(delegate {
             int code=-1;
             try { code=Execute(plan, line=>Dispatcher.BeginInvoke(new Action(()=>Receive(line)))); }
@@ -296,7 +324,7 @@ partial class RippleWindows : Window {
         });
     }
     static int Execute(string plan,Action<string> receive){
-        string script="$request='"+Convert.ToBase64String(Encoding.UTF8.GetBytes(plan))+"'\r\n"+Resource("engine");
+        string script=StopScript(sessionName)+"$request='"+Convert.ToBase64String(Encoding.UTF8.GetBytes(plan))+"'\r\n"+Resource("engine");
 #if TEST
         if(IsAdmin && new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(plan)["mode"].ToString()=="scan")
             script="$isolatedTestScan=$true\r\n"+script;
@@ -357,6 +385,24 @@ partial class RippleWindows : Window {
         }
     }
     bool gotDone;
+    readonly StringBuilder pendingLog=new StringBuilder();
+    bool flushQueued;
+    void QueueConsole(string message){
+        if(consoleBox==null)return;
+        pendingLog.AppendLine(message);
+        if(flushQueued)return;
+        flushQueued=true;
+        var view=consoleBox;
+        Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(()=>{
+            flushQueued=false;
+            if(consoleBox==view){
+                bool follow=view.VerticalOffset+view.ViewportHeight>=view.ExtentHeight-4;
+                view.AppendText(pendingLog.ToString());
+                if(follow)view.ScrollToEnd();
+            }else if(consoleBox!=null)consoleBox.Text=transcript.ToString();
+            pendingLog.Clear();
+        }));
+    }
     // The first word tells us where each engine update goes.
     void Receive(string raw){
         string[] a=raw.Split('|');
@@ -379,30 +425,24 @@ partial class RippleWindows : Window {
                 var m=Regex.Match(msg,@"\b(\d{1,3})(?:[.,]\d+)?\s*%");
                 if(m.Success) percent=Math.Min(100,int.Parse(m.Groups[1].Value));
                 transcript.AppendLine(msg);
-                if(consoleBox!=null){ consoleBox.AppendText(msg+Environment.NewLine); consoleBox.ScrollToEnd(); }
+                QueueConsole(msg);
                 break;
         }
         if(stageLabel!=null) stageLabel.Text=stage+(percent>=0?"   "+percent+"%":"");
         if(track!=null) ProgressWidth();
+        if(activeProgress!=null) activeProgress.SetState(percent,busy || authBusy || updating);
     }
     void ProgressWidth(){
         var parent=track.Parent as Grid;
-        if(parent==null || parent.ActualWidth<=0)return;
+        if(parent==null || parent.ActualWidth<=0) return;
         if(percent<0){
-            if(track.RenderTransform is TranslateTransform)return;
-            track.Width=motion?parent.ActualWidth*.27:parent.ActualWidth;
-            var shift=new TranslateTransform();track.RenderTransform=shift;
-            if(motion)shift.BeginAnimation(TranslateTransform.XProperty,new DoubleAnimation(0,parent.ActualWidth*.73,TimeSpan.FromSeconds(1.25)){AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever,EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut}});
+            track.Width=parent.ActualWidth*0.30;
         } else {
-            track.RenderTransform=Transform.Identity;
-            double target=parent.ActualWidth*percent/100;
-            if(track.Width==target)return;
-            double from=track.Width;
-            track.Width=target;
-            if(from<target)Move(track,WidthProperty,from,target,180);
+            track.Width=Math.Max(0,Math.Min(parent.ActualWidth,parent.ActualWidth*percent/100.0));
         }
     }
     void Finish(int code){
+        if(code==3 || (repairing&&stopSignal.WaitOne(0))){Stopped();return;}
         if(repairing){FinishRepair(code);return;}
         if((!gotDone || (code!=0 && code!=2)) && error=="") error="The Windows process stopped early. Check the activity log.";
         gotDone=false;
@@ -410,6 +450,7 @@ partial class RippleWindows : Window {
         else if(changing){needsScan=true; complete=true; scanned=false;}
         else scanned=error=="";
         busy=changing=false;
+        if(activeProgress!=null) activeProgress.SetState(percent,false);
         stage=blocked?"Restore point unavailable":error!=""?"Could not finish":checkpoint?"Restore point verified":issues>0?"Finished with warnings":complete?(restore?"Preferences restored":"Finished"):"Scan complete";
         if(restore && error=="" && issues==0) {
             picks.Clear();Array.Clear(hide,0,hide.Length);
@@ -421,7 +462,7 @@ partial class RippleWindows : Window {
         else transcript.AppendLine("["+ts+"] [DONE] Completed - "+stage);
         if(complete)protect=true;
         percent=-1;
-        Draw(page);
+        Draw(page,DrawReason.StateUpdate);
     }
     bool Any(){ return picks.Count>0||tune||user||system||prefetch||hide.Any(x=>x)||apps.Any(x=>x.chosen); }
     string SizeText(){ return bytes<1048576? (bytes/1024d).ToString("0.#")+" KB" : bytes<1073741824?(bytes/1048576d).ToString("0.#")+" MB":(bytes/1073741824d).ToString("0.0")+" GB"; }
