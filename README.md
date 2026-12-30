@@ -119,7 +119,3 @@ Ripple Windows is open source under the [Apache License 2.0](LICENSE). The bundl
 ## Why this was made
 
 I started Ripple on an i3 PC with 8 GB of RAM and a hard drive. I wanted to clear some space and get rid of the Windows apps I never opened. I also liked how my desktop looked, and I wanted to keep it that way.
-
-That’s why the first scan just shows you what’s there. You get to pick what goes, right down to the last animation.
-
-[Arpan Pramanik](https://arpanpramanik.in)
