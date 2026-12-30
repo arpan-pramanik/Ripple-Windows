@@ -219,7 +219,7 @@ class GoogleAuthService {
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
         var cfg = GoogleOAuthConfig.Load();
         if (String.IsNullOrWhiteSpace(cfg.clientId) || String.IsNullOrWhiteSpace(cfg.clientSecret))
-            throw new InvalidOperationException("Google sign-in isn't configured on this PC. Continue offline or set up your local Google client.");
+            throw new InvalidOperationException("Google sign-in isn't configured on this PC. Open Settings to continue offline.");
         string redirectUri;
         HttpListener listener = StartLoopback(out redirectUri);
         lock (sync) { activeListener = listener; }
@@ -249,16 +249,16 @@ class GoogleAuthService {
             string oauthError = ctx.Request.QueryString["error"];
 
             if (!String.IsNullOrEmpty(oauthError)) {
-                SendBrowserPage(ctx.Response, false, "Sign-in cancelled", "You can close this tab and try again in Ripple Windows.");
+                SendBrowserPage(ctx.Response, false, "Sign-in cancelled", "You can close this tab");
                 throw new InvalidOperationException(oauthError == "access_denied"
                     ? "Google sign-in was cancelled in the browser."
                     : "Google returned an error: " + oauthError);
             }
             if (String.IsNullOrEmpty(code) || !ConstantEquals(returnedState, expectedState)) {
-                SendBrowserPage(ctx.Response, false, "Sign-in failed", "You can close this tab and try again in Ripple Windows.");
+                SendBrowserPage(ctx.Response, false, "Sign-in failed", "You can close this tab");
                 throw new InvalidOperationException("Google sign-in response could not be verified.");
             }
-            SendBrowserPage(ctx.Response, true, "Return to Ripple Windows", "You can close this tab and check the result in the app.");
+            SendBrowserPage(ctx.Response, true, "Return to Ripple Windows", "You can close this tab");
             CheckCancellation();
 
             if (status != null) status("Finishing sign-in…");

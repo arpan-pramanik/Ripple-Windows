@@ -69,9 +69,46 @@ partial class RippleWindows {
         bool invalid=false;
         try {ReadRecord(folder,next);}catch(InvalidDataException){invalid=true;}
         Check(invalid,"reject unsigned updates");
-        Check(AssetName("v1.2.3",true)=="RippleWindows-1.2.3-beta.msi" && AssetName("v1.2.3",false)=="RippleWindows-1.2.3-beta-portable.zip","choose correct update package");
+        Check(AssetName("v1.2.3",true)=="RippleWindows-1.2.3.msi" && AssetName("v1.2.3",false)=="RippleWindows-1.2.3-portable.zip","choose correct update package");
     }
 
+    static void TestLibrary(){
+        var w=new RippleWindows();
+        w.motion=false;w.account=new AccountState{mode="offline",terms=TermsRevision};
+        var catalog=OpenCatalog.Items;
+        Check(catalog.Length>=80&&catalog.Select(x=>x[3]).Distinct().Count()==catalog.Length,"distinct open-source choices");
+        Check(catalog.All(x=>x.Length==7&&x.All(v=>v.Length>0)&&Uri.IsWellFormedUriString("https://"+x[5],UriKind.Absolute)
+            &&packages.Count(p=>p[2]==x[3])==1&&WingetArgs(x[3]).Contains("--exact")),"all project sites and package references");
+        Check(catalog.Any(x=>Matches(x[1],"Windows Media Player")&&x[2]=="VLC")&&
+            catalog.Any(x=>Matches(x[1],"Microsoft Office")&&x[2]=="LibreOffice"),"media and Office replacements");
+        w.Draw("Alternatives");w.RenderPage("Alternatives");
+        w.Click("Show more");w.RenderPage("AlternativesMore");
+        Check(Buttons((UIElement)w.Content).Count(b=>AutomationProperties.GetName(b)=="Install")==40,"show another page of alternatives");
+        w.Click("Office");w.RenderPage("Office");
+        Check(Buttons((UIElement)w.Content).Count(b=>AutomationProperties.GetName(b)=="Install")==catalog.Count(c=>c[0]=="Office"),"filter by category");
+        w.Click("Uninstall");w.RenderPage("UninstallLoading");
+        Check(w.page=="Uninstall","uninstaller has a dedicated page");
+        var mock=new List<DesktopApp>{
+            new DesktopApp{id="A",name="Sample browser",scope="All users",version="3.4.1",publisher="Example"},
+            new DesktopApp{id="B",name="Sample editor",scope="This account",version="2.0",publisher="Example"}};
+        var results=Stack();w.ProgramList(results,mock);w.Content=results;w.RenderPage("ProgramList",800,480);
+        w.Click("This account");w.RenderPage("OneProgram",800,480);
+        Check(w.programGroup=="This account"&&!mock[0].Same(mock[1]),"user program filter and identity check");
+        Check(RemoveArguments("Example App").Contains("--name \"Example App\" --exact")&&RemoveArguments("Example App").Contains("--interactive"),"exact interactive uninstall");
+        foreach(string bad in new[]{"","--all","/help","x\" --force","line\nbreak","C:\\app.exe"}){
+            bool refused=false;
+            try{RemoveArguments(bad);}catch(InvalidDataException){refused=true;}
+            Check(refused,"reject unsafe program identifiers");
+        }
+        Check(InstalledPrograms().All(x=>!String.IsNullOrWhiteSpace(x.name)&&!x.name.StartsWith("Ripple Windows",StringComparison.OrdinalIgnoreCase)),"read-only desktop app inventory excludes self");
+        foreach(string name in w.navNames){
+            var filled=(Grid)w.RailIcon(name,w.primary,true,true);
+            Check(GetIconGeometry(name)!=null&&filledRail.ContainsKey(name)&&filled.Children.Count==2&&filled.Children[1].Opacity==1&&filled.Children[0].Opacity==0,"selected icon with reduced motion "+name);
+        }
+        w.motion=true;
+        var moving=(Grid)w.RailIcon("Apps",w.primary,true,true);
+        Check(((FrameworkElement)moving.Children[1]).HasAnimatedProperties,"navigation icon animates on selection");
+    }
     static void TestTools(){
         var t=new RippleWindows();
         t.motion=false;
@@ -194,6 +231,7 @@ partial class RippleWindows {
         Check(stoppedCode==3 && stopLines.Any(x=>x.StartsWith("CANCELLED|")) && !stopLines.Any(x=>x.StartsWith("DONE|")),"read-only scan stops through the engine");
         stopping.ResetStop();
         Check(!stopSignal.WaitOne(0),"next run clears cancellation");
+        TestLibrary();
         TestTools();
         TestUpdater(future);
         var w=new RippleWindows();
@@ -237,8 +275,10 @@ partial class RippleWindows {
         w.Draw("Welcome");
         w.RenderPage("Welcome",800,480);
         var welcomeButtons=Buttons((UIElement)w.Content).Select(x=>AutomationProperties.GetName(x)).ToList();
-        Check(welcomeButtons.Contains("Continue offline") && welcomeButtons.Contains("Sign in with Google"),
-              "first launch works without Google setup");
+        Check(!welcomeButtons.Contains("Continue offline")&&welcomeButtons.Contains("Settings")&&welcomeButtons.Contains("Sign in with Google"),"login puts offline access in Settings");
+        w.Click("Settings");w.RenderPage("WelcomeSettings");
+        var options=Buttons((UIElement)w.Content).Select(x=>AutomationProperties.GetName(x)).ToArray();
+        Check(options.Contains("Continue offline")&&options.Contains("Sign in with Google")&&options.Contains("Dark"),"settings shows both login options and theme");
         Func<bool> entryEnabled=()=>Buttons((UIElement)w.Content).Where(b=>new[]{"Continue offline","Sign in with Google"}.Contains(AutomationProperties.GetName(b))).All(b=>b.IsEnabled);
         Check(w.termsChoice.IsChecked==false&&!entryEnabled()&&!w.HasConsent(),"terms are opt-in before entry");
         w.StartSignIn();w.ContinueOffline();
@@ -255,7 +295,7 @@ partial class RippleWindows {
         w.account=new AccountState();
         Check(GoogleAuthService.DecodeAccount("{\"mode\":\"offline\",\"terms\":\""+TermsRevision+"\"}").terms=="","legacy plaintext cannot confirm the current terms");
         Check(LogFolderCandidates().All(x=>x.EndsWith(@"Ripple Windows\Logs")),"log locations use the app name");
-        w.RenderPage("WelcomeFull");
+        w.Click("Back");w.RenderPage("WelcomeFull");
         w.FollowTheme(true);
         w.RenderPage("WelcomeDark",810,525);
         w.FollowTheme(WindowsDark());

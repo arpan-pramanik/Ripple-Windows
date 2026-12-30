@@ -58,7 +58,9 @@ Development|GitHub Desktop|GitHub.GitHubDesktop
 Games|Steam|Valve.Steam
 Games|Epic Games Launcher|EpicGames.EpicGamesLauncher
 Games|GOG Galaxy|GOG.Galaxy
-Games|Playnite|Playnite.Playnite".Replace("\r","").Split('\n').Select(s=>s.Split('|')).ToArray();
+Games|Playnite|Playnite.Playnite".Replace("\r","").Split('\n').Select(s=>s.Split('|'))
+        .Concat(OpenCatalog.Items.Select(x=>new[]{x[0],x[2],x[3]}))
+        .GroupBy(x=>x[2],StringComparer.OrdinalIgnoreCase).Select(g=>g.First()).ToArray();
     static readonly string[] inbox={"Calculator","Clock","Microsoft Photos","Paint","Notepad","Snipping Tool","Windows Camera","Xbox","Xbox Game Bar","Feedback Hub","Microsoft Copilot","MSN Weather","Microsoft News","Windows Maps","Phone Link","Microsoft To Do","Microsoft Sticky Notes","Windows Sound Recorder","Microsoft Clipchamp","Microsoft Solitaire Collection","Media Player","Movies & TV","Get Help","3D Viewer"};
     static readonly string[][] components=@"Feature|Microsoft Print to PDF|Printing-PrintToPDFServices-Features
 Feature|XPS document writer|Printing-XPSServices-Features
@@ -228,14 +230,16 @@ Get-WindowsCapability -Online | ForEach-Object { [Console]::WriteLine('ITEM|'+$_
         }
     }
     void InstallSelected(){
-        var queue=packages.Where(c=>installs.Contains(c[2])).ToArray();
+        InstallQueue(packages.Where(c=>installs.Contains(c[2])).ToArray());
+    }
+    void InstallQueue(string[][] queue){
         if(busy||queue.Length==0)return;
         string exe=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Microsoft\WindowsApps\winget.exe");
         if(!File.Exists(exe)){
             Confirm("WinGet is missing","Install or update App Installer in Microsoft Store, then try again.","Open Store",()=>Open("ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1"));
             return;
         }
-        Confirm("Install "+queue.Length+" apps?",String.Join(", ",queue.Select(c=>c[1]))+". Each installer may ask you to confirm its terms.","Install",()=>TaskRun("App installation",log=>{
+        Confirm(queue.Length==1?"Install "+queue[0][1]+"?":"Install "+queue.Length+" apps?",String.Join(", ",queue.Select(c=>c[1]))+". Each installer may ask you to confirm its terms.","Install",()=>TaskRun("App installation",log=>{
             int failed=0;
             foreach(var app in queue){
                 CheckStop();

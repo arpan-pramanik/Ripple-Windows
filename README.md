@@ -21,7 +21,7 @@ Ripple puts those choices on one screen before you apply them. The first scan le
 | Keep Ripple in your Start menu | **Installer** · Run the `.msi` file. |
 | Try it without installing | **Portable** · Extract the whole `.zip` and open `RippleWindows.exe`. Keep the fonts beside it. |
 
-Both builds are in [Releases](https://github.com/arpan-pramanik/Ripple-Windows/releases). Pick the **beta** file. Older copies of Ripple look for a file named `alpha`, so there are two names for the same build.
+Both builds are in [Releases](https://github.com/arpan-pramanik/Ripple-Windows/releases). Choose the MSI or portable ZIP without `alpha` or `beta` in its name. The extra filenames let older versions find the same update.
 
 ## Repair or clean up?
 
@@ -33,7 +33,7 @@ Reopen Ripple after restarting to choose what to remove. Cleanup never starts on
 
 Read the terms and check the acceptance box. Both Google sign-in and offline mode require your agreement. After you continue, Windows will ask for permission to handle restore points, system cleanup and repairs. If you skip the prompt, you can still review apps, adjust your settings and clear your own caches. Choose **Allow admin access** later without starting over.
 
-1. Pick **Continue offline** to get straight to the scan. You don't need a Google account. Sign-in requires a locally configured Google desktop client.
+1. Choose **Sign in with Google** if you have a Google desktop client set up on this PC. To skip sign-in, open **Settings** and choose **Continue offline**. You can change the theme there too.
 2. Open **Apps** and double-check the ticked boxes. Ripple can miss signs that you've used an app.
 3. Pick what to clean. I'd leave **Prefetch** alone, especially on a hard drive. Windows uses it to open apps faster.
 4. Open **Review changes**. If the list looks right, save your work and apply it.
@@ -59,11 +59,15 @@ Logs go to `C:\Ripple Windows\Logs` on a typical Windows install. If Windows won
 | Windows | Adjust background activity or start a separate repair. |
 | Tune | Search for a setting or browse by category. **Open** takes you into Windows Settings. |
 | Get apps | Pick software to install or download with WinGet. Built-in apps open in the Store. |
+| Alternatives | Search by app name or task. Try Media Player to find VLC, or Microsoft Office to find LibreOffice. |
+| Uninstall | Search installed desktop programs by name or publisher. Check the version and account before confirming. |
 | Components | See which optional features and capabilities are available on this PC. |
 | Profiles | Save your picks or capture the Tune options already active on your PC. |
 | Setup media | Make a Windows answer file or put together an installation folder. |
 | Activity | Progress and the result of each step. Check here if Windows skips something. |
 | Restore | Undo saved preferences, find removed apps in the Store, or open Windows recovery. |
+
+Installing an alternative keeps the original app. Try opening a few of your files in the replacement before uninstalling anything. Back up local data and close the program first. If more than one copy is installed or the uninstaller needs help, use **Installed apps in Settings**. For Windows apps, use **Apps**.
 
 Changes in **Tune** go through **Review changes**. Power plans, app installs and Windows components have their own confirmation. Some settings take effect the next time you sign in.
 

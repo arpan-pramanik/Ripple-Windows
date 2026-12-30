@@ -56,8 +56,8 @@ try {
         & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File @parts
         if ($LASTEXITCODE) { throw "Failed $step" }
     }
-    $msi="dist\RippleWindows-$version-beta.msi"
-    $zip="dist\RippleWindows-$version-beta-portable.zip"
+    $msi="dist\RippleWindows-$version.msi"
+    $zip="dist\RippleWindows-$version-portable.zip"
     [IO.File]::WriteAllText("$work\notes.md",$notes)
     "Review packages in $work\source\dist"
     if ($Draft) {
@@ -75,11 +75,15 @@ try {
             ($record + [Convert]::ToBase64String($signature)) | Set-Content dist/update.txt -Encoding Ascii
         } finally { $rsa.Dispose() }
         # Older clients request the original filenames. The bytes must be identical.
-        $oldMsi=$msi.Replace('-beta','-alpha')
-        $oldZip=$zip.Replace('-beta','-alpha')
-        Copy-Item $msi $oldMsi
-        Copy-Item $zip $oldZip
-        gh release create $tag $msi $zip $oldMsi $oldZip dist/update.txt --repo $repo --target $sha --draft --prerelease --title "Ripple Windows $version (Beta)" --notes-file "$work\notes.md"
+        $compat=@()
+        foreach($channel in 'alpha','beta'){
+            foreach($source in $msi,$zip){
+                $aliasPath=$source.Replace("$version","$version-$channel")
+                Copy-Item -LiteralPath $source -Destination $aliasPath
+                $compat+=$aliasPath
+            }
+        }
+        gh release create $tag $msi $zip @compat dist/update.txt --repo $repo --target $sha --draft --title "Ripple Windows $version" --notes-file "$work\notes.md"
         if ($LASTEXITCODE) { throw 'Check GitHub for a partial draft.' }
         $drafts=gh api "repos/$repo/releases" | ConvertFrom-Json
         $pending=$drafts | Where-Object { $_.draft -and $_.tag_name -ceq $tag -and $_.target_commitish -ceq $sha }

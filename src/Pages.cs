@@ -91,7 +91,7 @@ partial class RippleWindows {
         var meta=new DockPanel{Margin=new Thickness(6,0,6,0)};
         var web=LinkBtn("arpanpramanik.in",()=>Open("https://arpanpramanik.in"),12,primary);
         Right(meta,web);
-        meta.Children.Add(Text("v0.1.0 beta",11,sub));
+        meta.Children.Add(Text("v1.0.0",11,sub));
         footExp.Children.Add(meta);
         railFootExpanded=footExp;
         footHost.Children.Add(footExp);
@@ -99,7 +99,7 @@ partial class RippleWindows {
         // Navigation sections with fixed-height slots so items never jump vertically.
         var nav=Stack();nav.VerticalAlignment=VerticalAlignment.Top;
         Button selectedPage=null;
-        int[] order={0,2,3,1,7,4,8,9,10,11,5,6};
+        int[] order={0,2,3,1,7,4,8,12,13,9,10,11,5,6};
         foreach(int i in order) {
             if(i==0 || i==8 || i==5){
                 string sectionTitle=i==0?"OPTIMIZE":i==8?"TOOLS":"SYSTEM";
@@ -119,7 +119,7 @@ partial class RippleWindows {
             string dest=navNames[i]; bool active=dest==page;
             string fg=active?onTone:sub;
             var rowGrid=new Grid{Height=28,Width=188};
-            var iconSlot=Glyph(dest,15,fg,active);
+            var iconSlot=RailIcon(dest,fg,active,reason==DrawReason.Navigate&&prevPage!=name);
             iconSlot.Width=15;iconSlot.Height=15;
             iconSlot.HorizontalAlignment=HorizontalAlignment.Left;
             iconSlot.VerticalAlignment=VerticalAlignment.Center;
@@ -165,13 +165,13 @@ partial class RippleWindows {
         var top=new DockPanel{Margin=new Thickness(0,0,12,0)};
         var headerActions=Stack(true);
         if(busy)headerActions.Children.Add(StopButton());
-        if(page!="Overview" && page!="Review" && page!="Restore" && page!="Get apps" && page!="Components" && page!="Setup media" && !busy){
+        if(page!="Overview" && page!="Review" && page!="Restore" && page!="Get apps" && page!="Alternatives" && page!="Uninstall" && page!="Components" && page!="Setup media" && !busy){
             if(needsScan||!scanned) headerActions.Children.Add(Btn("Scan again",()=>Run("scan"),"\uE72C",true));
             else headerActions.Children.Add(Btn("Review changes",()=>Draw("Review"),"\uE72A",true));
         }
         var reload=Tool("Scan again","\uE72C",()=>Run("scan"),true);
         reload.IsEnabled=!busy;
-        if(page=="Overview" || page=="Review" || page=="Restore" || page=="Get apps" || page=="Components" || page=="Setup media" || busy)
+        if(page=="Overview" || page=="Review" || page=="Restore" || page=="Get apps" || page=="Alternatives" || page=="Uninstall" || page=="Components" || page=="Setup media" || busy)
             headerActions.Children.Add(reload);
         else headerActions.Children.Add(Gap(reload,0,0,8));
         Right(top,headerActions);
@@ -193,6 +193,8 @@ partial class RippleWindows {
             case "Tune":Preferences(content);break;
             case "Get apps":GetApps(content);break;
             case "Components":Components(content);break;
+            case "Alternatives":Alternatives(content);break;
+            case "Uninstall":UninstallPage(content);break;
             case "Profiles":Profiles(content);break;
             case "Setup media":SetupPage(content);break;
             case "Appearance":
@@ -517,12 +519,15 @@ partial class RippleWindows {
         }
         var row=new DockPanel();
         var inBtn=Btn("Sign in",()=>OpenSignIn(),"\uE77B",false,true);
+        inBtn.Style=(Style)Application.Current.Resources["SegmentButton"];
+        inBtn.Tag=new CornerRadius(ShapeS);
         inBtn.Height=30;inBtn.Padding=Pad(11,0);
         inBtn.IsEnabled=!changing;
         Right(row,inBtn);
         row.Children.Add(Text("Offline",12,sub,true));
         return Box(surfaceHigh,ShapeL,row,12,8);
     }
+    bool welcomeSettings;
     void DrawWelcome(){
         var root=new Grid{Background=B(bg)};
         // Split 2-column Material 3 Expressive welcome card.
@@ -551,19 +556,34 @@ partial class RippleWindows {
             cancel.HorizontalAlignment=HorizontalAlignment.Left;cancel.MinWidth=130;
             authSide.Children.Add(cancel);
         } else {
-            authSide.Children.Add(Text("Get started",20,ink,true));
+            var heading=new DockPanel();
+            var options=Btn(welcomeSettings?"Back":"Settings",()=>{
+                welcomeSettings=!welcomeSettings;
+                Draw("Welcome",DrawReason.LocalControl);
+            },welcomeSettings?"\uE72B":"\uE713");
+            options.Padding=Pad(8,0);
+            Right(heading,options);
+            heading.Children.Add(Text(welcomeSettings?"Settings":"Get started",20,ink,true));
+            authSide.Children.Add(heading);
+            if(welcomeSettings){
+                var modes=new[]{"light","dark","system"};
+                authSide.Children.Add(Gap(Text("Theme",13,sub,true),8,7));
+                authSide.Children.Add(Segmented(new[]{"Light","Dark","System"},Array.IndexOf(modes,themeMode),i=>SetThemeMode(modes[i])));
+                var palettes=new[]{"sakura","mint","mono"};
+                authSide.Children.Add(Gap(Segmented(new[]{"Sakura","Mint","Mono"},Array.IndexOf(palettes,paletteName),i=>SetPalette(palettes[i])),7,6));
+            }
             authSide.Children.Add(Gap(Text("Back up first. Removing apps or clearing files can permanently erase data.",13,sub),6,8));
             var google=Btn("Sign in with Google",()=>StartSignIn(),"\uE77B",true);
             google.Height=44;google.HorizontalContentAlignment=HorizontalAlignment.Center;
-            var offline=Btn("Continue offline",ContinueOffline,"",false,true);
-            offline.Height=42;offline.HorizontalContentAlignment=HorizontalAlignment.Center;
+            var offline=LinkBtn("Continue offline",ContinueOffline,12,sub);
+            offline.Height=30;offline.HorizontalContentAlignment=HorizontalAlignment.Center;
             ConsentRow(authSide,google,offline);
             authSide.Children.Add(google);
-            authSide.Children.Add(Gap(offline,10,0));
+            if(welcomeSettings)authSide.Children.Add(Gap(offline,8,0));
             if(authError!=""){
                 authSide.Children.Add(Gap(Text(authError,12,warn,true),14,0));
             }
-            var logNote=Text("Logs stay on this PC. Google sign-in is optional.",12,sub);
+            var logNote=Text(welcomeSettings?"Offline mode skips Google sign-in.":"Logs stay on this PC.",12,sub);
             authSide.Children.Add(Gap(logNote,22,0));
         }
         var rightPanel=Box(surface,ShapeXL,authSide,34,36);
@@ -571,7 +591,7 @@ partial class RippleWindows {
         split.Children.Add(rightPanel);
         var shell=new Border{
             Background=B(surface),CornerRadius=new CornerRadius(ShapeXXL),
-            Padding=new Thickness(8),Child=split,MaxWidth=720,MinHeight=340,
+            Padding=new Thickness(8),Child=split,MaxWidth=780,MinHeight=340,
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
             Margin=new Thickness(24)
         };

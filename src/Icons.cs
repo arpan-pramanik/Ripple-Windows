@@ -9,6 +9,8 @@ partial class RippleWindows {
 
     // Material-inspired rounded 24x24 icon paths, frozen once to keep rendering fast.
     static readonly Dictionary<string,string> iconPaths=new Dictionary<string,string>{
+        {"Alternatives","M4 7 H19 M15 3 L19 7 15 11 M20 17 H5 M9 13 L5 17 9 21"},
+        {"Uninstall","M4 5 H20 V19 H4 Z M8 12 H16"},
         // Navigation destinations
         {"Overview",   "M4 10.5 L12 4 L20 10.5 V19 A1.5 1.5 0 0 1 18.5 20.5 H14.5 V14.5 H9.5 V20.5 H5.5 A1.5 1.5 0 0 1 4 19 Z"},
         {"Apps",       "M4 6 A2 2 0 0 1 6 4 H9 A2 2 0 0 1 11 6 V9 A2 2 0 0 1 9 11 H6 A2 2 0 0 1 4 9 Z M13 6 A2 2 0 0 1 15 4 H18 A2 2 0 0 1 20 6 V9 A2 2 0 0 1 18 11 H15 A2 2 0 0 1 13 9 Z M4 15 A2 2 0 0 1 6 13 H9 A2 2 0 0 1 11 15 V18 A2 2 0 0 1 9 20 H6 A2 2 0 0 1 4 18 Z M13 15 A2 2 0 0 1 15 13 H18 A2 2 0 0 1 20 15 V18 A2 2 0 0 1 18 20 H15 A2 2 0 0 1 13 18 Z"},
@@ -63,6 +65,45 @@ partial class RippleWindows {
         }
     }
 
+    // Closed contours keep cutouts visible at the compact rail size.
+    static readonly Dictionary<string,string> filledRail=new Dictionary<string,string>{
+        {"Overview","M2 10 L12 2 22 10 21 12 20 12 V21 H14 V14 H10 V21 H4 V12 H3 Z"},
+        {"Apps","M3 3 H11 V11 H3 Z M13 3 H21 V11 H13 Z M3 13 H11 V21 H3 Z M13 13 H21 V21 H13 Z"},
+        {"Cleanup","M3 5 H8 L9 3 H15 L16 5 H21 V7 H3 Z M5 8 H19 L18 21 H6 Z M9 10 V19 H10.5 V10 Z M13.5 10 V19 H15 V10 Z"},
+        {"Appearance","M12 2 A10 10 0 1 0 12 22 Q15 22 14 19 Q12 15 17 15 Q23 15 22 10 Q21 2 12 2 Z M6 10 A1.7 1.7 0 1 0 6.01 10 M10 5 A1.7 1.7 0 1 0 10.01 5 M16 6 A1.7 1.7 0 1 0 16.01 6"},
+        {"Tune","M2 5 H6 A3 3 0 0 1 12 5 H22 V7 H12 A3 3 0 0 1 6 7 H2 Z M2 11 H13 A3 3 0 0 1 19 11 H22 V13 H19 A3 3 0 0 1 13 13 H2 Z M2 17 H5 A3 3 0 0 1 11 17 H22 V19 H11 A3 3 0 0 1 5 19 H2 Z"},
+        {"Windows","M2 3 H22 V17 H14 V19 H18 V21 H6 V19 H10 V17 H2 Z M5 13 H19 V15 H5 Z"},
+        {"Get apps","M9 2 H15 V10 H20 L12 18 4 10 H9 Z M3 18 H21 V21 H3 Z"},
+        {"Alternatives","M2 5 H14 V2 L22 7 14 12 V9 H2 Z M22 15 H10 V12 L2 17 10 22 V19 H22 Z"},
+        {"Uninstall","M2 4 H22 V20 H2 Z M6 10.5 H18 V13.5 H6 Z"},
+        {"Components","M1 7 L12 1 23 7 12 13 Z M2 12 L4 10.8 12 15 20 10.8 22 12 12 18 Z M2 17 L4 15.8 12 20 20 15.8 22 17 12 23 Z"},
+        {"Profiles","M5 2 H19 V22 L12 17 5 22 Z"},
+        {"Setup media","M4 2 H14 L20 8 V22 H4 Z M13 3 V9 H19 Z M7 12 H17 V14 H7 Z M7 16 H14 V18 H7 Z"},
+        {"Activity","M12 2 A10 10 0 1 1 11.99 2 Z M11 5 V13 L16 16 17 14 13 11.5 V5 Z"},
+        {"Restore","M2 9 L10 2 V7 H15 A7 7 0 1 1 15 21 H8 V17 H15 A3 3 0 1 0 15 11 H10 V16 Z"}
+    };
+    FrameworkElement RailIcon(string name,string color,bool active,bool animate){
+        var frame=new System.Windows.Controls.Grid();
+        var line=Glyph(name,15,color);
+        frame.Children.Add(line);
+        if(!active)return frame;
+        Geometry shape;
+        string id="active:"+name;
+        if(!iconCache.TryGetValue(id,out shape)){
+            shape=Geometry.Parse(filledRail[name]);shape.Freeze();iconCache[id]=shape;
+        }
+        var solid=new System.Windows.Controls.Viewbox{Child=new Path{Data=shape,Width=24,Height=24,Fill=B(color)}};
+        frame.Children.Add(solid);
+        if(!animate||!motion){line.Opacity=0;return frame;}
+        solid.Opacity=0;
+        var zoom=new ScaleTransform(.78,.78);
+        solid.RenderTransformOrigin=new Point(.5,.5);solid.RenderTransform=zoom;
+        AnimateDouble(line,line,OpacityProperty,0,MotionQuick,EnterEase);
+        AnimateDouble(solid,solid,OpacityProperty,1,MotionFeedback,EnterEase);
+        AnimateDouble(zoom,zoom,ScaleTransform.ScaleXProperty,1,MotionFeedback,EnterEase);
+        AnimateDouble(zoom,zoom,ScaleTransform.ScaleYProperty,1,MotionFeedback,EnterEase);
+        return frame;
+    }
     static Geometry GetIconGeometry(string key){
         string resolved=ResolveIconKey(key);
         Geometry g;
@@ -76,7 +117,7 @@ partial class RippleWindows {
         return g;
     }
 
-    FrameworkElement Glyph(string key,double size=18,string color=null,bool filled=false){
+    FrameworkElement Glyph(string key,double size=18,string color=null){
         Geometry data=GetIconGeometry(key);
         if(data==null){
             var t=Text(key,size,color);
@@ -89,17 +130,12 @@ partial class RippleWindows {
             Data=data,
             Width=24,Height=24,
             Stroke=B(color??ink),
-            StrokeThickness=filled?1.5:1.85,
+            StrokeThickness=1.85,
             StrokeStartLineCap=PenLineCap.Round,
             StrokeEndLineCap=PenLineCap.Round,
             StrokeLineJoin=PenLineJoin.Round,
-            Fill=filled?B(color??ink):Brushes.Transparent
+            Fill=Brushes.Transparent
         };
-        if(filled && (ResolveIconKey(key)=="Overview" || ResolveIconKey(key)=="Profiles")){
-            p.Opacity=1;
-        } else {
-            p.Fill=Brushes.Transparent;
-        }
         var view=new System.Windows.Controls.Viewbox{
             Width=size,Height=size,
             Child=p,

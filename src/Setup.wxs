@@ -1,5 +1,5 @@
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-<Product Id="*" Name="Ripple Windows (Beta)" Language="1033" Version="0.1.0" Manufacturer="Arpan Pramanik" UpgradeCode="928C781A-E511-45BB-85EE-EB26547DE773">
+<Product Id="*" Name="Ripple Windows" Language="1033" Version="1.0.0" Manufacturer="Arpan Pramanik" UpgradeCode="928C781A-E511-45BB-85EE-EB26547DE773">
  <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited"/>
  <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Ripple Windows is already installed."/>
  <MediaTemplate EmbedCab="yes"/>
@@ -19,7 +19,7 @@
       <File Source="dist\Mint\Roboto-Regular.ttf" DefaultLanguage="0"/>
       <File Source="dist\Mint\Roboto-Medium.ttf" DefaultLanguage="0"/>
       <File Source="dist\Mint\Roboto-LICENSE.txt"/>
-      <Shortcut Id="Launch" Directory="ProgramMenuFolder" Name="Ripple Windows (Beta)" Target="[#Program]" WorkingDirectory="INSTALLDIR" Icon="RippleWindows.exe"/>
+      <Shortcut Id="Launch" Directory="ProgramMenuFolder" Name="Ripple Windows" Target="[#Program]" WorkingDirectory="INSTALLDIR" Icon="RippleWindows.exe"/>
       <RemoveFolder Id="Cleanup" On="uninstall" Directory="INSTALLDIR"/>
       <RegistryValue Root="HKCU" Key="Software\Arpan\Ripple Windows" Name="InstallFolder" Type="string" Value="[INSTALLDIR]"/>
       <RegistryValue Root="HKCU" Key="Software\Arpan\Ripple Windows" Name="Version" Type="string" Value="[ProductVersion]" KeyPath="yes"/>

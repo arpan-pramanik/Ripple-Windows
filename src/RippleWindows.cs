@@ -19,11 +19,11 @@ using System.Windows.Threading;
 using System.Windows.Interop;
 using Microsoft.Win32;
 
-[assembly:AssemblyTitle("Ripple Windows (Beta)")]
+[assembly:AssemblyTitle("Ripple Windows")]
 [assembly:AssemblyCompany("Arpan Pramanik")]
-[assembly:AssemblyVersion("0.1.0.0")]
-[assembly:AssemblyFileVersion("0.1.0.0")]
-[assembly:AssemblyInformationalVersion("0.1.0-beta")]
+[assembly:AssemblyVersion("1.0.0.0")]
+[assembly:AssemblyFileVersion("1.0.0.0")]
+[assembly:AssemblyInformationalVersion("1.0.0")]
 
 partial class RippleWindows : Window {
     class AppItem {
@@ -43,8 +43,8 @@ partial class RippleWindows : Window {
     string stage="",logPath="",error="",page="Overview",authStatus="",authError="";
     AccountState account = new AccountState();
     readonly GoogleAuthService authService = new GoogleAuthService();
-    string[] navNames={"Overview","Appearance","Apps","Cleanup","Windows","Activity","Restore","Tune","Get apps","Components","Profiles","Setup media"};
-    string[] navIcons={"\uE80F","\uE790","\uE71D","\uE74D","\uE770","\uE81C","\uE7A7","\uE9E9","\uE896","\uE74C","\uE77B","\uE7F1"};
+    string[] navNames={"Overview","Appearance","Apps","Cleanup","Windows","Activity","Restore","Tune","Get apps","Components","Profiles","Setup media","Alternatives","Uninstall"};
+    string[] navIcons={"\uE80F","\uE790","\uE71D","\uE74D","\uE770","\uE81C","\uE7A7","\uE9E9","\uE896","\uE74C","\uE77B","\uE7F1","Alternatives","Uninstall"};
     TextBox consoleBox;
     TextBlock stageLabel;
     Border track;
@@ -139,7 +139,7 @@ partial class RippleWindows : Window {
             RefreshMotionPreference();
             if(themeMode=="system") FollowTheme(WindowsDark());
         };
-        Title="Ripple Windows (Beta)   •   v0.1.0";
+        Title="Ripple Windows   •   v1.0.0";
         Width=Math.Min(1100,SystemParameters.WorkArea.Width);
         Height=Math.Min(796,SystemParameters.WorkArea.Height);
         MinWidth=Math.Min(816,Width); MinHeight=Math.Min(544,Height);
@@ -273,7 +273,7 @@ partial class RippleWindows : Window {
     }
     void OpenSignIn() {
         if (changing) return;
-        accepted=false;
+        accepted=welcomeSettings=false;
         authError = "";
         authStatus = "";
         Draw("Welcome");
@@ -283,7 +283,7 @@ partial class RippleWindows : Window {
         string prev = account.LogLabel;
         GoogleAuthService.ClearAccount();
         account = new AccountState();
-        accepted=false;
+        accepted=welcomeSettings=false;
         authError = "";
         authStatus = "";
         LogAuthEvent("Signed out: " + prev);

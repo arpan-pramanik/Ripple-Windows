@@ -7,8 +7,8 @@ $endpoint="repos/$repo/releases/$env:DRAFT_ID"
 $version=([xml](Get-Content src/Setup.wxs -Raw)).Wix.Product.Version
 $tag="v$version"
 $draft=gh api $endpoint | ConvertFrom-Json
-if ($LASTEXITCODE -or !$draft.draft -or !$draft.prerelease -or $draft.tag_name -cne $tag -or
-    $draft.target_commitish -cne $sha -or $draft.assets.Count -ne 5 -or
+if ($LASTEXITCODE -or !$draft.draft -or $draft.prerelease -or $draft.tag_name -cne $tag -or
+    $draft.target_commitish -cne $sha -or $draft.assets.Count -ne 7 -or
     $draft.body -notmatch '(?m)^## Changelog\r?$' -or $draft.body -notmatch '(?m)^- \S') {
     throw 'Draft, notes or commit mismatch.'
 }
@@ -25,11 +25,14 @@ try {
         throw 'Invalid release signature.'
     }
 } finally { $rsa.Dispose() }
-$names=@("RippleWindows-$version-beta.msi","RippleWindows-$version-beta-portable.zip")
+$names=@("RippleWindows-$version.msi","RippleWindows-$version-portable.zip")
 for ($i=0;$i -lt 2;$i++) {
     $asset=$draft.assets | Where-Object name -CEQ $names[$i]
-    $legacy=$draft.assets | Where-Object name -CEQ ($names[$i].Replace('-beta','-alpha'))
-    if (!$legacy -or $legacy.state -ne 'uploaded' -or $legacy.digest -ne $asset.digest) {throw 'Compatibility download mismatch.'}
+    foreach($channel in 'alpha','beta'){
+        $aliasName=$names[$i].Replace("$version","$version-$channel")
+        $legacy=$draft.assets | Where-Object name -CEQ $aliasName
+        if (!$legacy -or $legacy.state -ne 'uploaded' -or $legacy.digest -ne $asset.digest) {throw 'Compatibility download mismatch.'}
+    }
     if (!$asset -or $asset.state -ne 'uploaded' -or $asset.digest -ne "sha256:$($record[$i+1])") { throw 'Release file mismatch.' }
 }
 $main=gh api "repos/$repo/commits/main" --jq .sha

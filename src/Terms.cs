@@ -7,7 +7,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 
 partial class RippleWindows {
-    internal const string TermsRevision="0.1.0-1";
+    internal const string TermsRevision="1.0.0-1";
     bool accepted;
     bool started;
     CheckBox termsChoice;
@@ -53,7 +53,7 @@ partial class RippleWindows {
         close.IsCancel=true;close.HorizontalAlignment=HorizontalAlignment.Right;
         Bottom(panel,Gap(close,14,0));
         var content=Stack();
-        content.Children.Add(Gap(Text("Ripple Windows   /   Beta   /   Revision "+TermsRevision,13,sub),0,10));
+        content.Children.Add(Gap(Text("Ripple Windows   /   Revision "+TermsRevision,13,sub),0,10));
         content.Children.Add(Box(tone,ShapeL,Text("You choose what to change. Save your work and verify your backups first. Removed apps, local data and cleared caches may be lost permanently.",15,onTone,true),18,14));
         foreach(string line in Terms.Split('\n')){
             string part=line.Trim();
@@ -92,7 +92,7 @@ By checking the acceptance box and continuing, you agree to these terms. The sam
 # 2. Authority and informed decisions
 Only use Ripple on devices and accounts you own or have express authority to administer. Get permission from anyone whose apps, files, access, settings or working environment may be affected. If you administer a workplace, school, shared or managed device, follow its policies and obtain any approvals required before proceeding.
 You are responsible for reading the proposed changes, checking which account and computer they affect, and deciding whether they suit your needs. Inspect the source code, release notes and configuration when available. Ask a qualified administrator for help with any option you do not understand. A suggested selection does not establish that an app is unused, a file is unnecessary or a change is appropriate for you.
-# 3. Beta software and system requirements
+# 3. Software and system requirements
 Ripple is under active development. Features can change, fail or produce different results across Windows editions, language packs, device firmware, drivers, policies and updates. A successful scan, compatibility check or previous run cannot predict how a later change will affect your system.
 No increase in speed, disk space, battery life, stability, privacy or security is promised. Disabling features can make some tasks slower, change accessibility behavior or prevent software and peripherals from working. Check the requirements of the software and devices you rely on.
 # 4. Backups and preparation
@@ -103,7 +103,7 @@ Removing apps may erase settings, local saves, unsynced content, offline files a
 Changes to preferences, optional features, system components, power plans and background behavior can affect search, connectivity, updates, printing, input, notifications, games, graphics, security, performance and other users. System maintenance can lead to conflicts, device failure, an unbootable system, lost access, downtime or a need to reinstall Windows.
 Repairs may use the network and require a restart. Save work in every session before authorizing a restart. Keep the computer on reliable power. Avoid turning it off while Windows is servicing components or installing updates. A restart can close other programs and discard unsaved work.
 # 6. Physical safety and unsuitable environments
-Do not use this beta to manage equipment where failure, interruption or unexpected behavior could cause injury, death, property damage or environmental harm. This includes medical devices, emergency services, vehicles, industrial controls and safety systems. Do not rely on Ripple to manage hardware safety, temperature, power protection or emergency recovery.
+Do not use this software to manage equipment where failure, interruption or unexpected behavior could cause injury, death, property damage or environmental harm. This includes medical devices, emergency services, vehicles, industrial controls and safety systems. Do not rely on Ripple to manage hardware safety, temperature, power protection or emergency recovery.
 Follow the manufacturer's operating instructions and observe electrical, thermal and battery safety requirements. Stop using a device that shows signs of physical damage or unsafe operation and seek qualified help. You are responsible for choosing a safe environment and for the precautions within your control.
 # 7. Cancellation and recovery
 A cancellation request takes effect at a safe stopping point. A Windows operation, download or external installer already in progress may finish or require your input. Cancellation cannot guarantee restoration of the state before a run. Review the log for completed steps, skipped changes and errors.
