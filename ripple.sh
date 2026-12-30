@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 # Windows 10/11. Run as the user to tune, from Git Bash or WSL with Windows interop.
 # Save open work, close apps and installers, and plug in the computer before running.
-# Catalog reference: github.com/memstechtips/Winhance at 5c2b70091b70e5ab654055ad667cd2bf2b56d4fe
-# WindowsAppDefinitions, PrivacyOptimizations, GamingAndPerformanceOptimizations.
 # No remote scripts, global app deprovisioning, service changes or scheduled jobs.
 # Windows can ignore legacy settings on newer builds. Leave Recall policies
 # alone because turning off snapshot storage can delete the user's snapshots.

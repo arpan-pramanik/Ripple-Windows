@@ -19,11 +19,11 @@ using System.Windows.Threading;
 using System.Windows.Interop;
 using Microsoft.Win32;
 
-[assembly:AssemblyTitle("Ripple Windows (Alpha)")]
+[assembly:AssemblyTitle("Ripple Windows (Beta)")]
 [assembly:AssemblyCompany("Arpan Pramanik")]
-[assembly:AssemblyVersion("0.0.8.0")]
-[assembly:AssemblyFileVersion("0.0.8.0")]
-[assembly:AssemblyInformationalVersion("0.0.8-alpha")]
+[assembly:AssemblyVersion("0.1.0.0")]
+[assembly:AssemblyFileVersion("0.1.0.0")]
+[assembly:AssemblyInformationalVersion("0.1.0-beta")]
 
 partial class RippleWindows : Window {
     class AppItem {
@@ -35,7 +35,7 @@ partial class RippleWindows : Window {
     readonly bool[] hide = new bool[8];
     readonly StringBuilder transcript = new StringBuilder();
     bool user=true,system=true,prefetch=false,tune=true;
-    bool busy,scanned,changing,complete,dark,restore,needsScan;
+    bool busy,scanned,changing,complete,dark,restore,needsScan,profileLoaded;
     bool protect=true,blocked,checkpoint;
     bool authBusy;
     int issues,windowsBuild,preferenceCount,percent=-1;
@@ -43,8 +43,8 @@ partial class RippleWindows : Window {
     string stage="",logPath="",error="",page="Overview",authStatus="",authError="";
     AccountState account = new AccountState();
     readonly GoogleAuthService authService = new GoogleAuthService();
-    string[] navNames={"Overview","Appearance","Apps","Cleanup","Windows","Activity","Restore"};
-    string[] navIcons={"\uE80F","\uE790","\uE71D","\uE74D","\uE770","\uE81C","\uE7A7"};
+    string[] navNames={"Overview","Appearance","Apps","Cleanup","Windows","Activity","Restore","Tune","Get apps","Components","Profiles","Setup media"};
+    string[] navIcons={"\uE80F","\uE790","\uE71D","\uE74D","\uE770","\uE81C","\uE7A7","\uE9E9","\uE896","\uE74C","\uE77B","\uE7F1"};
     TextBox consoleBox;
     TextBlock stageLabel;
     Border track;
@@ -135,7 +135,7 @@ partial class RippleWindows : Window {
         dark=WindowsDark();
         SourceInitialized+=delegate { ((HwndSource)PresentationSource.FromVisual(this)).AddHook(ThemeNotice); };
         Activated+=delegate { FollowTheme(WindowsDark()); };
-        Title="Ripple Windows (Alpha)   •   v0.0.8";
+        Title="Ripple Windows (Beta)   •   v0.1.0";
         Width=Math.Min(1100,SystemParameters.WorkArea.Width);
         Height=Math.Min(796,SystemParameters.WorkArea.Height);
         MinWidth=Math.Min(816,Width); MinHeight=Math.Min(544,Height);
@@ -268,6 +268,7 @@ partial class RippleWindows : Window {
         var selected=apps.Where(x=>x.chosen).ToList();
         var p=new { mode=mode, protect=protect, user=user, system=system, prefetch=prefetch, repair=false, tune=tune,
             account=account.LogLabel,
+            choices=picks.ToArray(),
             visuals=Enumerable.Range(1,8).Where(i=>hide[i-1]).ToArray(),
             apps=selected.Select(x=>x.id).ToArray(),
             consented=selected.Where(x=>x.Used).Select(x=>x.id).ToArray() };
@@ -277,6 +278,7 @@ partial class RippleWindows : Window {
         if(busy || updating || restartPending || (mode=="repair")!=(page=="Repair")) return;
         if(mode=="apply" && (!scanned || needsScan || page!="Review" || !Any())) return;
         if((mode=="restore"||mode=="checkpoint")&&page!="Restore")return;
+        auxiliary=false;
         string plan=Plan(mode);
         gotDone=false;repairing=mode=="repair";
         blocked=false;checkpoint=mode=="checkpoint";
@@ -361,7 +363,7 @@ partial class RippleWindows : Window {
         string msg=raw.Substring(raw.IndexOf('|')+1);
         switch(a[0]){
             case "APP":
-                if(a.Length==4) apps.Add(new AppItem{id=a[1],name=a[2],state=a[3],chosen=a[3]=="Remove"});
+                if(a.Length==4) apps.Add(new AppItem{id=a[1],name=a[2],state=a[3],chosen=!profileLoaded&&a[3]=="Remove"});
                 break;
             case "CACHE": files=long.Parse(a[1]);bytes=long.Parse(a[2]);break;
             case "SETTINGS": preferenceCount=int.Parse(a[1]);windowsBuild=int.Parse(a[2]);break;
@@ -410,7 +412,7 @@ partial class RippleWindows : Window {
         busy=changing=false;
         stage=blocked?"Restore point unavailable":error!=""?"Could not finish":checkpoint?"Restore point verified":issues>0?"Finished with warnings":complete?(restore?"Preferences restored":"Finished"):"Scan complete";
         if(restore && error=="" && issues==0) {
-            Array.Clear(hide,0,hide.Length);
+            picks.Clear();Array.Clear(hide,0,hide.Length);
             if(preferenceCount==0)stage="No saved changes to restore";
         }
         string ts=DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss.fff",System.Globalization.CultureInfo.InvariantCulture);
@@ -421,7 +423,7 @@ partial class RippleWindows : Window {
         percent=-1;
         Draw(page);
     }
-    bool Any(){ return tune||user||system||prefetch||hide.Any(x=>x)||apps.Any(x=>x.chosen); }
+    bool Any(){ return picks.Count>0||tune||user||system||prefetch||hide.Any(x=>x)||apps.Any(x=>x.chosen); }
     string SizeText(){ return bytes<1048576? (bytes/1024d).ToString("0.#")+" KB" : bytes<1073741824?(bytes/1048576d).ToString("0.#")+" MB":(bytes/1073741824d).ToString("0.0")+" GB"; }
     void RequestAdmin(){
         if(busy || updating || authBusy || restartPending)return;

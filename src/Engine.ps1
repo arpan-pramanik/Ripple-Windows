@@ -6,6 +6,26 @@ $win = [Environment]::GetFolderPath('Windows')
 $local = [Environment]::GetFolderPath('LocalApplicationData')
 $build = [Environment]::OSVersion.Version.Build
 $runId = [guid]::NewGuid().ToString('N')
+# Extra apps are opt-in, even when Windows reports no usage.
+$optionalApps = @{
+    'Microsoft.WindowsCalculator'='Calculator'
+    'Microsoft.WindowsAlarms'='Clock'
+    'Microsoft.Windows.Photos'='Microsoft Photos'
+    'Microsoft.Paint'='Paint'
+    'Microsoft.WindowsNotepad'='Notepad'
+    'Microsoft.ScreenSketch'='Snipping Tool'
+    'Microsoft.WindowsCamera'='Windows Camera'
+    'Microsoft.YourPhone'='Phone Link'
+    'Microsoft.Todos'='Microsoft To Do'
+    'Microsoft.MicrosoftStickyNotes'='Microsoft Sticky Notes'
+    'Microsoft.WindowsSoundRecorder'='Windows Sound Recorder'
+    'Microsoft.MicrosoftSolitaireCollection'='Microsoft Solitaire Collection'
+    'Microsoft.ZuneMusic'='Media Player'
+    'Microsoft.ZuneVideo'='Movies & TV'
+    'Microsoft.GetHelp'='Get Help'
+    'Microsoft.Microsoft3DViewer'='3D Viewer'
+}
+$appNames += $optionalApps
 $script:off = @{}
 $script:changes = $script:issues = $script:cacheFiles = $script:cacheBytes = 0L
 $script:log = $null
@@ -56,7 +76,7 @@ function Initialize-RunLog($mode, $plan) {
         $accountLabel = if ($plan.account -eq "Google") { "Google" } else { "Offline mode" }
         $header = @(
             '============================================================',
-            'Ripple Windows (Alpha) v0.0.8 - Run Log',
+            'Ripple Windows (Beta) v0.1.0 - Run Log',
             "Started      : $($script:startedAt.ToString('yyyy-MM-dd HH:mm:ss zzz', [Globalization.CultureInfo]::InvariantCulture))",
             "Run ID       : $runId",
             "Mode         : $mode",
@@ -246,6 +266,7 @@ function Process-Apps {
             if (!$Preview) { $runningPaths = @(Get-RunningPaths) }
             $action = Get-AppAction $pkg
             if ($Preview) {
+                if ($action -eq 'Remove' -and $optionalApps.ContainsKey($pkg.Name)) { $action='Optional' }
                 [Console]::WriteLine("APP|$id|$name|$action")
             } elseif ($action -eq 'Remove' -or ($action -eq 'Ask' -and $id -in $plan.consented)) {
                 Remove-AppxPackage -Package $id -Confirm:$false -ErrorAction Stop
@@ -313,6 +334,7 @@ try {
     } elseif ($Undo) {
         Stage 'Restoring saved preferences'
         Update-Preferences
+        Update-Choices
         [Console]::WriteLine("SETTINGS|$script:changes|$build")
         Report "Preferences restored - $script:changes"
         $script:outcome = if ($script:issues) { 'Completed with warnings' } else { 'Preferences restored' }
@@ -324,6 +346,7 @@ try {
         foreach ($n in $plan.visuals) { if ([int]$n -in 1..8) { $script:off[[int]$n] = $true } }
         if ($Preview) { Stage 'Checking Windows preferences' } else { Stage 'Applying your preferences' }
         Update-Preferences
+        Update-Choices
         [Console]::WriteLine("SETTINGS|$script:changes|$build")
         Report "Preference changes - $script:changes"
         if ($Preview -or $plan.apps.Count) {

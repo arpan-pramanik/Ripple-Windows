@@ -56,8 +56,8 @@ try {
         & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File @parts
         if ($LASTEXITCODE) { throw "Failed $step" }
     }
-    $msi="dist\RippleWindows-$version-alpha.msi"
-    $zip="dist\RippleWindows-$version-alpha-portable.zip"
+    $msi="dist\RippleWindows-$version-beta.msi"
+    $zip="dist\RippleWindows-$version-beta-portable.zip"
     [IO.File]::WriteAllText("$work\notes.md",$notes)
     "Review packages in $work\source\dist"
     if ($Draft) {
@@ -74,7 +74,12 @@ try {
             $signature=$rsa.SignData($bytes,'SHA256')
             ($record + [Convert]::ToBase64String($signature)) | Set-Content dist/update.txt -Encoding Ascii
         } finally { $rsa.Dispose() }
-        gh release create $tag $msi $zip dist/update.txt --repo $repo --target $sha --draft --prerelease --title "Ripple Windows $version (Alpha)" --notes-file "$work\notes.md"
+        # Older clients request the original filenames. The bytes must be identical.
+        $oldMsi=$msi.Replace('-beta','-alpha')
+        $oldZip=$zip.Replace('-beta','-alpha')
+        Copy-Item $msi $oldMsi
+        Copy-Item $zip $oldZip
+        gh release create $tag $msi $zip $oldMsi $oldZip dist/update.txt --repo $repo --target $sha --draft --prerelease --title "Ripple Windows $version (Beta)" --notes-file "$work\notes.md"
         if ($LASTEXITCODE) { throw 'Check GitHub for a partial draft.' }
         $drafts=gh api "repos/$repo/releases" | ConvertFrom-Json
         $pending=$drafts | Where-Object { $_.draft -and $_.tag_name -ceq $tag -and $_.target_commitish -ceq $sha }

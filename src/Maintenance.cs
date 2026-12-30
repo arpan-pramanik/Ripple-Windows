@@ -76,7 +76,7 @@ partial class RippleWindows {
             case 3:return "$SkipSystemCache=$true;$KeepPrefetch=$false;$SkipRepair=$true;Invoke-SystemStageDirect";
             case 4:return "$SkipSystemCache=$false;$KeepPrefetch=$false;$SkipRepair=$true;Invoke-SystemStageDirect";
             case 5:return "Invoke-RepairOnly";
-            default:throw new InvalidDataException();
+            default:return ComponentCommand(op);
         }
     }
     static int RunWorker(string[] args){

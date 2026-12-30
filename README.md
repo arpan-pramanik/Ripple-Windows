@@ -21,7 +21,7 @@ Ripple puts those choices on one screen before you apply them. The first scan le
 | Keep Ripple in your Start menu | **Installer** · Run the `.msi` file. |
 | Try it without installing | **Portable** · Extract the whole `.zip` and open `RippleWindows.exe`. Keep the fonts beside it. |
 
-Both builds are in [Releases](https://github.com/arpan-pramanik/Ripple-Windows/releases). You only need one. Ripple is still in alpha.
+Both builds are in [Releases](https://github.com/arpan-pramanik/Ripple-Windows/releases). Pick the **beta** file. Older copies of Ripple look for a file named `alpha`, so there are two names for the same build.
 
 ## Repair or clean up?
 
@@ -49,10 +49,30 @@ Open Ripple normally. Windows will ask for permission to handle restore points, 
 | Appearance | Keep or turn off individual effects. Everything starts on **Keep**. |
 | Cleanup | Temporary files and caches. Locked files are skipped. |
 | Windows | Adjust background activity or start a separate repair. |
+| Tune | Search for a setting or browse by category. **Open** takes you into Windows Settings. |
+| Get apps | Pick software to install or download with WinGet. Built-in apps open in the Store. |
+| Components | See which optional features and capabilities are available on this PC. |
+| Profiles | Save your picks or capture the Tune options already active on your PC. |
+| Setup media | Make a Windows answer file or put together an installation folder. |
 | Activity | Progress and the result of each step. Check here if Windows skips something. |
 | Restore | Undo saved preferences, find removed apps in the Store, or open Windows recovery. |
 
-**Undo settings** leaves later edits alone. It can't bring back deleted files or app data. If you're uninstalling Ripple and want your old preferences back, undo them first.
+Changes in **Tune** go through **Review changes**. Power plans, app installs and Windows components have their own confirmation. Some settings take effect the next time you sign in.
+
+**Undo settings** covers the preferences you applied through Review. It leaves later edits alone. Switch power plans and Windows components back on their own pages. It can't bring back deleted files or app data. If you're uninstalling Ripple and want your old preferences back, undo them first.
+
+<details>
+<summary><strong>Moving to a new PC?</strong></summary>
+
+1. Select the apps and settings you want. Go to **Profiles** and save your plan.
+2. Load the file on the other PC. Review your settings, then go to **Get apps** to install the software. The file leaves out accounts, removals and cache cleanup.
+3. For a fresh install, use **Setup media** to preview and save `Autounattend.xml`. Match the language and edition to your Windows image. Leave the edition blank if you're unsure.
+
+You can also mount a Windows ISO and choose it under **Installation media**. Pick a separate destination and check the contents of any driver or installer folders you include. Ripple copies those folders in full. Only use drivers you trust and keep a backup of your files.
+
+To build a bootable x64 ISO, install the Windows ADK deployment tools first. Test the image in a VM before using it on a PC. Windows still asks where to install and how to set up your account.
+
+</details>
 
 <details>
 <summary><strong>Will it run on my PC?</strong></summary>

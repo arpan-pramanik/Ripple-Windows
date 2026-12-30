@@ -19,7 +19,7 @@ partial class RippleWindows {
         return !String.IsNullOrWhiteSpace(folder) && String.Equals(Path.Combine(folder,"RippleWindows.exe"),path,StringComparison.OrdinalIgnoreCase);
     }
     static string AssetName(string tag,bool installed){
-        return "RippleWindows-"+tag.Substring(1)+"-alpha"+(installed?".msi":"-portable.zip");
+        return "RippleWindows-"+tag.Substring(1)+"-beta"+(installed?".msi":"-portable.zip");
     }
     static string Digest(string path){
         using(var file=File.OpenRead(path))

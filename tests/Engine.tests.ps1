@@ -5,6 +5,20 @@ $entry=$source.IndexOf('$plan = [Text.Encoding]::UTF8')
 if ($entry -lt 0) { throw 'Missing plan parser' }
 $end=$source.LastIndexOf('try {',$entry)
 . ([scriptblock]::Create($source.Substring(0,$end)))
+& {
+    $Undo=$false
+    $plan=@{choices=@('extensions','custom')}
+    $build=22000
+    $writes=New-Object System.Collections.ArrayList
+    function Set-Preference($key,$name,$value){[void]$writes.Add("$key|$name|$value")}
+    Update-Choices
+    if($writes.Count -ne 1 -or $writes[0] -ne 'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced|HideFileExt|0'){throw 'Unexpected preference'}
+    $Undo=$true
+    $writes.Clear()
+    Update-Choices
+    if($writes.Count -lt 38){throw 'Settings missing from restore'}
+}
+'PASS Only reviewed preferences run and all are restorable'
 Assert-RunPlan ([pscustomobject]@{mode='repair';repair=$true;account='Offline mode'})
 foreach ($mixed in @(@{mode='apply';repair=$true},@{mode='repair';repair=$true;user=$true},@{mode='repair';repair=$true;apps=@('x')},@{mode='repair';repair=$false})) {
     $rejected=$false

@@ -67,16 +67,87 @@ partial class RippleWindows {
         bool invalid=false;
         try {ReadRecord(folder,next);}catch(InvalidDataException){invalid=true;}
         Check(invalid,"reject unsigned updates");
-        Check(AssetName("v1.2.3",true)=="RippleWindows-1.2.3-alpha.msi" && AssetName("v1.2.3",false)=="RippleWindows-1.2.3-alpha-portable.zip","choose correct update package");
+        Check(AssetName("v1.2.3",true)=="RippleWindows-1.2.3-beta.msi" && AssetName("v1.2.3",false)=="RippleWindows-1.2.3-beta-portable.zip","choose correct update package");
     }
 
+    static void TestTools(){
+        var t=new RippleWindows();
+        t.motion=false;
+        Check(choices.Length>=38 && choices.Select(x=>x[0]).Distinct().Count()==choices.Length,"unique settings");
+        t.Draw("Tune");t.RenderPage("Tune");
+        t.Click("Choose Show file extensions off");
+        Check(t.picks.Contains("extensions") && t.Plan("apply").Contains("extensions") && !t.Plan("repair").Contains("extensions"),"settings go only to the reviewed maintenance plan");
+        t.Draw("Get apps");t.RenderPage("Software");
+        t.Click("Install 7-Zip off");
+        Check(t.installs.Contains("7zip.7zip") && WingetArgs("7zip.7zip").Contains("--exact"),"catalog selection");
+        bool rejected=false;
+        try {WingetArgs("7zip.7zip --force");}catch(InvalidDataException){rejected=true;}
+        Check(rejected,"reject unknown software");
+        t.hide[0]=true;
+        string json=t.ExportPlan(false);
+        t.picks.Clear();t.installs.Clear();t.hide[0]=false;
+        t.user=t.prefetch=t.system=true;
+        t.ImportPlan(json);
+        Check(t.hide[0]&&t.picks.Contains("extensions")&&t.installs.Count==1&&!t.system&&!t.user&&!t.prefetch,"profile round trip clears pending cleanup");
+        rejected=false;
+        try{t.ImportPlan(json.Replace("extensions","custom"));}catch(InvalidDataException){rejected=true;}
+        Check(rejected&&t.ExportPlan(false)==json,"unknown settings leave the previous plan intact");
+        t.Receive("APP|Recheck|Example|Remove");
+        Check(!t.apps.Last().chosen,"scanning after profile import does not select removals");
+        t.Draw("Profiles");t.RenderPage("Profiles");
+        Check(ParsePlans("abc 381b4222-f694-41f0-9685-ff5bb260df2e (Balanced) *\ninvalid").Single()[2]=="*","active power scheme");
+        for(int i=0;i<components.Length;i++){
+            t.componentState[components[i][2]]=i%2==0?"Installed":"Disabled";
+            Check(FixedJob(20+i*2).Contains(components[i][2]) && FixedJob(21+i*2).Contains(components[i][0]=="Feature"?"-NoRestart":"Remove-WindowsCapability"),"bounded feature action "+i);
+        }
+        Check(DownloadArgs("7zip.7zip",@"D:\Offline Apps").Contains("\"D:\\Offline Apps\""),"offline installer folder with spaces");
+        Check(DriverFolder(@"C:\store\audio\sound.inf",@"C:\store")==@"C:\store\audio","driver package location");
+        rejected=false;
+        try{DriverFolder(@"C:\store\..\other\sound.inf",@"C:\store");}catch(InvalidDataException){rejected=true;}
+        Check(rejected,"driver copies stay in the driver store");
+        t.profileLoaded=false;
+        t.Receive("APP|Example|Calculator|Optional");
+        Check(!t.apps.Last().chosen,"extra apps are opt-in");
+        t.Draw("Components");t.RenderPage("Components");
+        t.setupLocale="en-IN";t.setupEdition="Windows 11 Pro & test";t.setupName="DESK-1";
+        t.Draw("Setup media");t.RenderPage("Setup");
+        t.Click("Installation media");t.RenderPage("Media");
+        string xml=t.Answer().ToString();
+        Check(xml.Contains("DESK-1")&&xml.Contains("en-IN")&&xml.Contains("Pro &amp; test")&&!xml.Contains("DiskConfiguration")&&!xml.Contains("Password"),"answer file escapes image names and leaves disks and accounts alone");
+        t.disableExpress=t.skipRegistration=true;t.setupSystemLocale="fr-FR";
+        xml=t.Answer().ToString();
+        Check(xml.Contains("<SystemLocale>fr-FR") && xml.Contains("<ProtectYourPC>3") && xml.Contains("<HideOEMRegistrationScreen>true"),"optional setup defaults");
+        t.setupName="bad/name";rejected=false;
+        try{t.Answer();}catch(ArgumentException){rejected=true;}
+        Check(rejected,"invalid computer name rejected");
+        string source=Path.GetFullPath(Path.Combine("build","fixture-"+Guid.NewGuid().ToString("N")));
+        Directory.CreateDirectory(source);Directory.CreateDirectory(source+@"\nested");
+        File.WriteAllText(source+@"\nested\sample.txt","data");
+        rejected=false;
+        try{CheckFolder(source,source+@"\nested");}catch(IOException){rejected=true;}
+        Check(rejected,"reject recursive media copy");
+        string target=source+"-media";
+        Directory.CreateDirectory(target);
+        t.setupName="TEST-PC";
+        string media=StageMedia(source,target,source+@"\nested",source+@"\nested",json,t.Answer(),false,false,x=>{});
+        Check(File.ReadAllText(Path.Combine(media,"Autounattend.xml")).Contains("TEST-PC") &&
+            File.Exists(Path.Combine(media,@"$WinPEDriver$\sample.txt")) && File.Exists(Path.Combine(media,@"Extras\sample.txt")) &&
+            File.ReadAllText(Path.Combine(media,@"Ripple\My settings.ripple"))==json &&
+            Directory.GetFiles(Path.Combine(media,"Ripple")).Length==5 && !File.Exists(Path.Combine(source,"Autounattend.xml")),
+            "setup folder includes only the requested extras and portable files");
+        CopyTree(source,source+"-output");
+        rejected=false;
+        try{CopyTree(source,source+"-output");}catch(IOException){rejected=true;}
+        Check(rejected && File.ReadAllText(source+"-output"+@"\nested\sample.txt")=="data" && File.Exists(source+@"\nested\sample.txt"),"copy media without replacing files");
+    }
     static int Tests(){
         File.WriteAllText(@"build\results.txt","");
         var current=typeof(RippleWindows).Assembly.GetName().Version;
         string tag="v"+current.ToString(3);
-        string future="v"+new Version(current.Major,current.Minor,current.Build+1)+"-alpha";
+        string future="v"+new Version(current.Major,current.Minor,current.Build+1)+"-beta";
         Check(NewerRelease(tag+"\n"+future+"\nv0.0.1")==future,"highest newer release");
         Check(NewerRelease(tag+"\nv0.0.1\nv999.0.0/evil")==null,"ignore old and malformed tags");
+        TestTools();
         TestUpdater(future);
         var w=new RippleWindows();
         Check(AllowedJobs(w.Plan("scan")).Count==0 && AllowedJobs(w.Plan("restore")).Count==0,"account work stays local");

@@ -33,27 +33,31 @@ partial class RippleWindows {
         brand.Children.Add(Gap(word,0,0,10));DockTop(left,Gap(brand,3,24,13));
         var foot=Stack();
         foot.Children.Add(Gap(AccountCard(),0,12,8,8));
-        foot.Children.Add(Gap(Text("Alpha  •  v0.0.8",13,sub),0,3,16));
+        foot.Children.Add(Gap(Text("Beta  •  v0.1.0",13,sub),0,3,16));
         var web=LinkBtn("arpanpramanik.in",()=>Open("https://arpanpramanik.in"),13,primary);
         web.HorizontalAlignment=HorizontalAlignment.Left;foot.Children.Add(Gap(web,0,0,16));
         Bottom(left,foot);
         var nav=Stack();nav.VerticalAlignment=VerticalAlignment.Top;
-        for(int i=0;i<navNames.Length;i++) {
+        Button selectedPage=null;
+        foreach(int i in new[]{0,2,3,1,7,4,8,9,10,11,5,6}) {
+            if(i==8 || i==5)nav.Children.Add(Gap(new Border{Background=B(shade),Height=1},6,6,16,16));
             string dest=navNames[i]; bool active=dest==page;
             var b=Btn(dest,()=>Draw(dest),navIcons[i],false,active);
-            b.HorizontalContentAlignment=HorizontalAlignment.Left;b.Height=46;b.Padding=Pad(21,0);
+            b.HorizontalContentAlignment=HorizontalAlignment.Left;b.Height=38;b.Padding=Pad(21,0);
             if(!active) foreach(TextBlock t in ((StackPanel)b.Content).Children)t.Foreground=B(sub);
-            b.IsEnabled=!changing||dest=="Activity";
-            nav.Children.Add(Gap(b,0,4));
+            b.IsEnabled=(!changing||dest=="Activity") && (!busy||i<7);
+            if(active)selectedPage=b;
+            nav.Children.Add(Gap(b,0,2));
         }
         left.Children.Add(new ScrollViewer{Content=nav,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
+        if(selectedPage!=null)selectedPage.Loaded+=delegate{selectedPage.BringIntoView();};
         root.Children.Add(left);
         var main=new DockPanel{Margin=new Thickness(24,21,30,25)};
         var top=new DockPanel();
         var reload=Tool("Scan again","\uE72C",()=>Run("scan"));reload.IsEnabled=!busy;Right(top,reload);
         top.Children.Add(Text(page=="Review"?"Review changes":page,30));
         DockTop(main,Gap(top,0,19,3));
-        if(page!="Overview" && page!="Review" && page!="Restore" && !busy) {
+        if(page!="Overview" && page!="Review" && page!="Restore" && page!="Get apps" && page!="Components" && page!="Setup media" && !busy) {
             var bar=new DockPanel();
             if(needsScan||!scanned) Right(bar,Btn("Scan again",()=>Run("scan"),"\uE72C",true));
             else Right(bar,Btn("Review changes",()=>Draw("Review"),"\uE72A",true));
@@ -64,6 +68,11 @@ partial class RippleWindows {
         var content=Stack();content.VerticalAlignment=VerticalAlignment.Top;
         switch(page){
             case "Overview":Overview(content);break;
+            case "Tune":Preferences(content);break;
+            case "Get apps":GetApps(content);break;
+            case "Components":Components(content);break;
+            case "Profiles":Profiles(content);break;
+            case "Setup media":SetupPage(content);break;
             case "Appearance":
                 Note(content,"Keep leaves your current settings alone. Choose Disable to make the change described below.");
                 for(int i=0;i<features.Length;i++){
@@ -116,6 +125,7 @@ partial class RippleWindows {
         LinkRow(p,1,"Appearance",count==0?"Keep your current Windows appearance":Summary(count,"feature","features")+" to turn off",0);
         LinkRow(p,2,"Optional apps",scanned?apps.Count(x=>x.chosen)+" selected for removal"+(apps.Any(x=>x.Used)?"  •  Review apps you may have used":""):"Review apps installed on this account",2);
         LinkRow(p,3,"Cache cleanup",Summary((user?1:0)+(system?1:0)+(prefetch?1:0),"category selected","categories selected"),1);
+        LinkRow(p,7,"Tune",picks.Count==0?"Privacy, gaming, power and desktop preferences":picks.Count+" changes selected",1);
         LinkRow(p,4,"Windows",tune?"Reduce background activity":"No Windows tasks selected",3);
         if(issues>0) p.Children.Add(Gap(Text("Check Activity for "+Summary(issues,"warning","warnings")+".",14,warn),10));
     }
@@ -129,9 +139,11 @@ partial class RippleWindows {
         if(!scanned){Note(p,busy?"Checking your installed apps…":"Scan again to see installed apps.");return;}
         Note(p,"Switch on the apps you want to uninstall. Apps with signs of past use start off. Removing an app can erase local files and settings.");
         if(!apps.Any())Note(p,"No matching apps found. Check Activity for scan details.");
+        Browser(p,"Search installed apps",new[]{"All","Selected","Used","Available"},"All",x=>{},(list,group,q)=>{
         foreach(var item in apps){
+            if(!Matches(item.name,q) || (group=="Selected"&&!item.chosen) || (group=="Used"&&!item.Used) || (group=="Available"&&item.state!="Remove"&&item.state!="Optional"))continue;
             AppItem app=item;
-            string info=app.state=="Running"?"Open now. Close it before applying changes.":app.Used?"Local data found. You may have used this app.":app.state=="Remove"?"No signs of use found.":"Protected or unavailable.";
+            string info=app.state=="Running"?"Open now. Close it before applying changes.":app.Used?"Local data found. You may have used this app.":app.state=="Optional"?"Optional. Keep this if you use it.":app.state=="Remove"?"No signs of use found.":"Protected or unavailable.";
             FrameworkElement control;
             if(app.state=="Keep")control=Text("Kept",14,sub);
             else control=Switch("Remove "+app.name,app.chosen,chosen=>{
@@ -141,8 +153,11 @@ partial class RippleWindows {
                 }
                 app.chosen=chosen;return true;
             },"Remove","Keep");
-            p.Children.Add(Row(app.name,info,control));
+            list.Children.Add(Row(app.name,info,control));
         }
+        if(list.Children.Count==0)Note(list,"No apps match.");
+        });
+        p.Children.Add(Btn("Get more apps",()=>Draw("Get apps")));
     }
     void Review(StackPanel p){
         Note(p,"Save your work and close open apps before applying these changes.");
@@ -152,6 +167,7 @@ partial class RippleWindows {
         }
         if(!Any()) {Note(p,"Nothing selected. Choose an option in the sidebar.");return;}
         if(hide.Any(x=>x))p.Children.Add(Row("Turn off",String.Join(", ",features.Where((s,i)=>hide[i])),null,navIcons[1],0));
+        if(picks.Count>0)p.Children.Add(Row("Tune",String.Join(", ",choices.Where(c=>picks.Contains(c[0])).Select(c=>c[2]))+". Some changes need a sign-out.",null,navIcons[7],0));
         if(tune)p.Children.Add(Row("Reduce background activity","Limit game recording, selected background apps, suggested installs and personalization.",null,navIcons[4],3));
         if(apps.Any(x=>x.chosen)){
             p.Children.Add(Row("Uninstall for this account",String.Join(", ",apps.Where(x=>x.chosen).Select(x=>x.name)),null,navIcons[2],2));
@@ -171,7 +187,7 @@ partial class RippleWindows {
         bar.Children.Add(Btn("Back",()=>Draw("Overview")));
         bar.Children.Add(Btn("Apply changes",()=>{
             if(!AdminReady && (protect || system || prefetch)){
-                if(!user && !tune && !hide.Any(x=>x) && !apps.Any(x=>x.chosen)){RequestAdmin();return;}
+                if(picks.Count==0 && !user && !tune && !hide.Any(x=>x) && !apps.Any(x=>x.chosen)){RequestAdmin();return;}
                 Confirm("Apply account changes only?","Windows cleanup and restore points will be skipped. Selected app removals, account settings and user cache cleanup will still run. Removed app data cannot be recovered by Ripple.","Apply to my account",()=>Run("apply"));
             } else if(protect)Run("apply");
             else Confirm("Continue without a new restore point?","Ripple Windows will still save your preference settings. Removed app data and cleared caches cannot be recovered by Ripple Windows.","Continue",()=>Run("apply"));
@@ -355,7 +371,7 @@ partial class RippleWindows {
             stageLabel=null;
             p.Children.Add(Gap(Box(bannerBg,20,row,18,16),0,14));
         } else if(complete || scanned || checkpoint){
-            string detail=complete?(restore?stage+".":"All selected changes finished. Restart when convenient. Ripple Windows will not restart Windows."):(stage!=""?stage+".":"Ready.");
+            string detail=auxiliary?stage:complete?(restore?stage+".":"All selected changes finished. Restart when convenient. Ripple Windows will not restart Windows."):(stage!=""?stage+".":"Ready.");
             var row=new DockPanel();
             var badge=Box(dark?"#1D5C49":"#A6ECD2",19,Glyph("\uE73E",20,primary));badge.Width=badge.Height=44;
             row.Children.Add(Gap(badge,0,0,0,16));
@@ -389,7 +405,7 @@ partial class RippleWindows {
     void Confirm(string heading,string detail,string yes,Action apply){
         var dialog=new Window{Owner=this,Title="Ripple Windows",Width=450,SizeToContent=SizeToContent.Height,ShowInTaskbar=false,
             FontFamily=FontFamily,WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.NoResize,Background=B(surface)};
-        var s=Stack();s.Margin=new Thickness(26);s.Children.Add(Text(heading,24));s.Children.Add(Gap(Text(detail,15,sub),13,25));
+        var s=Stack();s.Margin=new Thickness(26);s.Children.Add(Text(heading,24));s.Children.Add(Gap(new ScrollViewer{Content=Text(detail,15,sub),MaxHeight=Math.Min(300,SystemParameters.WorkArea.Height*0.45),VerticalScrollBarVisibility=ScrollBarVisibility.Auto},13,25));
         var bar=Stack(true);bar.HorizontalAlignment=HorizontalAlignment.Right;
         var cancel=Btn("Cancel",()=>dialog.DialogResult=false);cancel.IsCancel=true;
         bar.Children.Add(cancel);bar.Children.Add(Btn(yes,()=>dialog.DialogResult=true,"",true));s.Children.Add(bar);
