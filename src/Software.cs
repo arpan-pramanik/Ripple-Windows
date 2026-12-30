@@ -200,8 +200,8 @@ Get-WindowsCapability -Online | ForEach-Object { [Console]::WriteLine('ITEM|'+$_
     void DownloadSelected(){
         var queue=packages.Where(c=>installs.Contains(c[2])).ToArray();
         if(queue.Length==0){MessageBox.Show(this,"Select one or more apps first.");return;}
-        string exe=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Microsoft\WindowsApps\winget.exe");
-        if(!File.Exists(exe)){MessageBox.Show(this,"Install App Installer from Microsoft Store first.");return;}
+        if(!RequirementsReady(true))return;
+        string exe=WinGetPath;
         using(var picker=new System.Windows.Forms.FolderBrowserDialog{Description="Save offline installers in a new folder here"}){
             if(picker.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
             if(!IsSafeDirectory(picker.SelectedPath)||picker.SelectedPath.StartsWith(@"\\"))
@@ -234,11 +234,8 @@ Get-WindowsCapability -Online | ForEach-Object { [Console]::WriteLine('ITEM|'+$_
     }
     void InstallQueue(string[][] queue){
         if(busy||queue.Length==0)return;
-        string exe=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Microsoft\WindowsApps\winget.exe");
-        if(!File.Exists(exe)){
-            Confirm("WinGet is missing","Install or update App Installer in Microsoft Store, then try again.","Open Store",()=>Open("ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1"));
-            return;
-        }
+        if(!RequirementsReady(true))return;
+        string exe=WinGetPath;
         Confirm(queue.Length==1?"Install "+queue[0][1]+"?":"Install "+queue.Length+" apps?",String.Join(", ",queue.Select(c=>c[1]))+". Each installer may ask you to confirm its terms.","Install",()=>TaskRun("App installation",log=>{
             int failed=0;
             foreach(var app in queue){

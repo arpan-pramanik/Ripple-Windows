@@ -21,9 +21,9 @@ using Microsoft.Win32;
 
 [assembly:AssemblyTitle("Ripple Windows")]
 [assembly:AssemblyCompany("Arpan Pramanik")]
-[assembly:AssemblyVersion("1.0.1.0")]
-[assembly:AssemblyFileVersion("1.0.1.0")]
-[assembly:AssemblyInformationalVersion("1.0.1")]
+[assembly:AssemblyVersion("1.0.2.0")]
+[assembly:AssemblyFileVersion("1.0.2.0")]
+[assembly:AssemblyInformationalVersion("1.0.2")]
 
 partial class RippleWindows : Window {
     class AppItem {
@@ -139,7 +139,7 @@ partial class RippleWindows : Window {
             RefreshMotionPreference();
             if(themeMode=="system") FollowTheme(WindowsDark());
         };
-        Title="Ripple Windows   •   v1.0.1";
+        Title="Ripple Windows   •   v1.0.2";
         Width=Math.Min(1100,SystemParameters.WorkArea.Width);
         Height=Math.Min(796,SystemParameters.WorkArea.Height);
         MinWidth=Math.Min(816,Width); MinHeight=Math.Min(544,Height);
@@ -306,6 +306,8 @@ partial class RippleWindows : Window {
         if(busy || updating || restartPending || (mode=="repair")!=(page=="Repair")) return;
         if(mode=="apply" && (!scanned || needsScan || page!="Review" || !Any())) return;
         if((mode=="restore"||mode=="checkpoint")&&page!="Restore")return;
+        if(!RequirementsReady())return;
+        waitingForEngine=false;
         auxiliary=false;
         string plan=Plan(mode);
         ResetStop();gotDone=false;repairing=mode=="repair";
@@ -346,10 +348,8 @@ partial class RippleWindows : Window {
     }
     static int RunPowerShell(string script,Action<string> receive,bool elevated,Queue<int> jobs=null){
         // A 32-bit host on 64-bit Windows still needs the native maintenance tools.
-        string systemDir=Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"Sysnative")
-            : Environment.SystemDirectory;
-        string exe=Path.Combine(systemDir,@"WindowsPowerShell\v1.0\powershell.exe");
+        string systemDir=NativeSystem;
+        string exe=ShellPath;
         var psi=new ProcessStartInfo(exe,"-NoLogo -NoProfile -NonInteractive -Command \"& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::ReadLine()))))\""){
             UseShellExecute=false,WorkingDirectory=Environment.SystemDirectory,CreateNoWindow=true,
             RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8
@@ -468,6 +468,7 @@ partial class RippleWindows : Window {
     string SizeText(){ return bytes<1048576? (bytes/1024d).ToString("0.#")+" KB" : bytes<1073741824?(bytes/1048576d).ToString("0.#")+" MB":(bytes/1073741824d).ToString("0.0")+" GB"; }
     void RequestAdmin(){
         if(busy || updating || authBusy || restartPending)return;
+        if(!RequirementsReady())return;
         if(!OpenSession())MessageBox.Show(this,"Ripple is still running with account access only. Windows maintenance will stay off.","Ripple Windows");
         Draw(page);
     }

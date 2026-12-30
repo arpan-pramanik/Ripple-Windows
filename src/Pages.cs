@@ -91,7 +91,7 @@ partial class RippleWindows {
         var meta=new DockPanel();
         var web=LinkBtn("arpanpramanik.in",()=>Open("https://arpanpramanik.in"),12,primary);
         Right(meta,web);
-        meta.Children.Add(Text("v1.0.1",11,sub));
+        meta.Children.Add(Text("v1.0.2",11,sub));
         footExp.Children.Add(meta);
         railFootExpanded=footExp;
         footHost.Children.Add(footExp);
@@ -278,14 +278,18 @@ partial class RippleWindows {
             art.Visibility=heroInner.ActualWidth>=400?Visibility.Visible:Visibility.Collapsed;
         };
         var heroText=Stack();
-        string title=busy?"Scanning your PC":error!=""?"Scan interrupted":needsScan?stage:"Ready to review";
+        string title=waitingForEngine?"Setup needed":busy?"Scanning your PC":error!=""?"Scan interrupted":needsScan?stage:"Ready to review";
         heroText.Children.Add(Text(title,24,onTone,true));
-        string info=busy?stage:error!=""?"Open Activity to check what went wrong.":needsScan?"Check Activity for results.":
+        string info=waitingForEngine?"Finish setup before the first scan.":busy?stage:error!=""?"Open Activity to check what went wrong.":needsScan?"Check Activity for results.":
             "Review your cleanup plan before applying.";
         stageLabel=Gap(Text(info,13,onTone),4,14);
         stageLabel.Opacity=0.80;
         heroText.Children.Add(stageLabel);
-        if(busy){
+        if(waitingForEngine){
+            var retry=Btn("Check again",()=>Run("scan"),"\uE72C",true);
+            retry.HorizontalAlignment=HorizontalAlignment.Left;
+            heroText.Children.Add(retry);
+        }else if(busy){
             heroText.Children.Add(Gap(ProgressIndicator(),0,10,0,12));
         } else {
             var stats=new WrapPanel();

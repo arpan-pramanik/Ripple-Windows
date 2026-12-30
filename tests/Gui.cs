@@ -33,6 +33,68 @@ partial class RippleWindows {
         var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(b));
         using(var file=File.Create("build/"+id+".png"))png.Save(file);
     }
+    static void TestPrerequisites(string future){
+        Check(Missing(19045,false,528040,true,true).Count==0,"minimum desktop framework works");
+        Check(Missing(22621,true,533319,true,true).SequenceEqual(new[]{Notice.FrameworkArm}),"ARM64 uses Framework 4.8.1");
+        Check(Missing(22621,true,533320,true,true).Count==0,"ARM64 release threshold");
+        Check(Missing(14393,false,528040,true,false).Count==0,"older Windows can scan without WinGet");
+        Check(Missing(10240,false,0,false,false).SequenceEqual(new[]{Notice.Windows}),"old builds need Windows Update");
+        var needs=Missing(19045,false,528039,false,false);
+        Check(needs.SequenceEqual(new[]{Notice.Framework,Notice.Shell,Notice.WinGet}),"core requirements before optional downloads");
+        var w=new RippleWindows();
+        w.motion=false;
+        w.account=new AccountState{mode="offline",terms=TermsRevision};
+        w.waitingForEngine=true;
+        w.SyncNotices(needs);w.Draw("Overview");
+        w.available=future;w.RefreshUpdateBar();w.SyncNotices(needs);
+        w.RenderPage("Prerequisites");
+        Func<string,bool> has=label=>Buttons(w.updateBar).Any(b=>AutomationProperties.GetName(b)==label);
+        Check(has("Install")&&!has("Update now")&&w.notices.Count==4,"late release waits behind one prerequisite banner");
+        w.Click("Dismiss");w.Draw("Apps");
+        Check(has("Repair")&&!has("Install")&&!has("Update now"),"dismiss advances exactly one notification across navigation");
+        w.Click("Dismiss");w.SyncNotices(needs);w.RefreshUpdateBar();
+        w.RenderPage("WinGetMissing",800,480);
+        Check(has("Install") && w.notices.Count==2 && w.notices[0]==Notice.WinGet,"dismissed requirements stay deferred");
+        w.available=null;w.RefreshUpdateBar();
+        w.updating=true;w.setupStatus="Downloading App Installer";w.ReceiveUpdate(future);
+        Check(w.notices.SequenceEqual(new[]{Notice.WinGet,Notice.Update}),"queue release discovered during prerequisite download");
+        Check(!w.pageScroller.IsEnabled && Buttons(w.updateBar).Any(b=>b.IsEnabled&&AutomationProperties.GetName(b)=="Cancel"),"only banner remains interactive during download");
+        w.Click("Cancel");
+        Check(stopSignal.WaitOne(0)&&!has("Update now"),"cancel stops setup without showing another banner");
+        w.ResetStop();w.updating=false;
+        w.setupErrors[Notice.WinGet]="Check your connection.";w.RefreshUpdateBar();
+        Check(has("Retry")&&!has("Update now"),"failed install can retry");
+        w.SyncNotices(new List<Notice>());w.RefreshUpdateBar();
+        Check(has("Update now")&&!has("Install"),"verified setup advances to waiting update");
+        w.SyncNotices(needs);w.RefreshUpdateBar();
+        Check(has("Update now")&&w.notices[0]==Notice.Update,"visible update keeps its place");
+        w.Click("Dismiss");
+        Check(has("Install")&&!has("Update now"),"next prerequisite after update dismissal");
+        w.SyncNotices(new List<Notice>());w.RefreshUpdateBar();
+        Check(w.updateBar.Visibility==Visibility.Collapsed&&w.pageScroller.IsEnabled,"no banner with all tasks handled");
+        w.Close();
+        foreach(int size in new[]{2,3,4}){
+            bool good=true;
+            try{CopySetupStream(new MemoryStream(new byte[size]),Stream.Null,3,null);}
+            catch(InvalidDataException){good=false;}
+            Check(good==(size==3),"check declared installer length "+size);
+        }
+        string temp=Path.Combine("build","setup-test-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(temp);
+        string bad=Path.Combine(temp,"test.exe");
+        File.WriteAllText(bad,"wrong bytes");
+        bool rejected=false;
+        try{VerifyFile(bad,Framework48.hash);}catch(InvalidDataException){rejected=true;}
+        Check(rejected,"reject altered installer");
+        using(var input=new MemoryStream()){
+            using(var zip=new System.IO.Compression.ZipArchive(input,System.IO.Compression.ZipArchiveMode.Create,true))
+                zip.CreateEntry("../outside.appx");
+            input.Position=0;rejected=false;
+            try{ExtractFrameworks(input,"x64",temp);}catch(InvalidDataException){rejected=true;}
+            Check(rejected && Directory.GetFiles(temp).Length==1,"only the expected dependency names can be extracted");
+        }
+        File.Delete(bad);Directory.Delete(temp);
+    }
     static void TestUpdater(string next) {
         string folder=Path.GetFullPath(Path.Combine("build","portable-"+Guid.NewGuid().ToString("N")));
         Directory.CreateDirectory(folder);
@@ -262,6 +324,7 @@ partial class RippleWindows {
         Check(!stopSignal.WaitOne(0),"next run clears cancellation");
         TestLibrary();
         TestTools();
+        TestPrerequisites(future);
         TestUpdater(future);
         var w=new RippleWindows();
         Check(w.paletteName=="sakura" && w.themeMode=="light" && !w.dark,"defaults to sakura light look");

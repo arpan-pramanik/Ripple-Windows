@@ -17,7 +17,6 @@ partial class RippleWindows {
     bool updating;
     bool updateDismissed;
     Border updateBar;
-    FrameworkElement body;
 
     // ota update fix
     // Only a three-part version can select a package. Keep the original tag for signature checks.
@@ -44,20 +43,22 @@ partial class RippleWindows {
     }
 
     void ShowBody(FrameworkElement content) {
-        body=content;
         Content=content;
         RefreshUpdateBar();
     }
 
     void RefreshUpdateBar() {
         if(updateBar==null)return;
-        bool shouldShow=!(page=="Repair" || page=="Welcome" || available==null || (updateDismissed && !updating));
+        if(available==null || updateDismissed)notices.Remove(Notice.Update);
+        else if(!notices.Contains(Notice.Update))notices.Add(Notice.Update);
+        bool shouldShow=page!="Repair" && page!="Welcome" && notices.Count>0;
         if(!shouldShow){
             if(updateBarVisible && motion && updateBar.Child!=null){
                 updateBarVisible=false;
                 updateBar.IsEnabled=false;
-                AnimateDouble(updateBar,updateBar,OpacityProperty,0.0,MotionQuick,ExitEase,delegate {
-                    if(!updateBarVisible){
+                var closingBar=updateBar;
+                AnimateDouble(closingBar,closingBar,OpacityProperty,0.0,MotionQuick,ExitEase,delegate {
+                    if(!updateBarVisible && updateBar==closingBar){
                         updateBar.Child=null;
                         updateBar.Visibility=Visibility.Collapsed;
                         updateBar.IsEnabled=true;
@@ -71,7 +72,7 @@ partial class RippleWindows {
                 updateBar.Visibility=Visibility.Collapsed;
                 updateBar.IsEnabled=true;
             }
-            if(body!=null) body.IsEnabled=true;
+            LockWorkspace(false);
             return;
         }
         bool justAppeared=!updateBarVisible;
@@ -79,12 +80,33 @@ partial class RippleWindows {
         updateBar.IsEnabled=true;
         updateBar.Visibility=Visibility.Visible;
         var row=new DockPanel();
+        if(notices[0]==Notice.Update)UpdateBanner(row);
+        else SetupBanner(row,notices[0]);
+        updateBar.Child=Box(surface,ShapeXL,row,14,10);
+        updateBar.Margin=new Thickness(0,0,0,12);
+        if(justAppeared && motion){
+            updateBar.Opacity=0.0;
+            AnimateDouble(updateBar,updateBar,OpacityProperty,1.0,MotionShort,EnterEase);
+        } else {
+            updateBar.BeginAnimation(OpacityProperty,null);
+            updateBar.Opacity=1.0;
+        }
+        LockWorkspace(updating);
+    }
+    // Leave the banner interactive so Cancel works during a download.
+    void LockWorkspace(bool locked){
+        if(railBorder!=null)railBorder.IsEnabled=!locked;
+        var panel=mainColumn as DockPanel;
+        if(panel!=null)foreach(UIElement child in panel.Children)
+            if(child!=updateBar)child.IsEnabled=!locked;
+    }
+    void UpdateBanner(DockPanel row){
         if(!updating){
             var actions=Stack(true);
             var button=Btn("Update now",BeginUpdate,"\uE896",true);
             button.IsEnabled=!busy && !authBusy && !changing && !IsAdmin;
             actions.Children.Add(button);
-            var dismiss=Tool("Dismiss","\uE711",()=>{ updateDismissed=true; RefreshUpdateBar(); });
+            var dismiss=Tool("Dismiss","\uE711",()=>DismissNotice(Notice.Update));
             dismiss.Margin=new Thickness(6,0,0,0);
             actions.Children.Add(dismiss);
             Right(row,Gap(actions,0,0,12,0));
@@ -99,16 +121,6 @@ partial class RippleWindows {
         info.Children.Add(Gap(Text(detail,12,sub),1,0));
         if(updating) info.Children.Add(Gap(ProgressIndicator(),6,0));
         row.Children.Add(info);
-        updateBar.Child=Box(surface,ShapeXL,row,14,10);
-        updateBar.Margin=new Thickness(0,0,0,12);
-        if(justAppeared && motion){
-            updateBar.Opacity=0.0;
-            AnimateDouble(updateBar,updateBar,OpacityProperty,1.0,MotionShort,EnterEase);
-        } else {
-            updateBar.BeginAnimation(OpacityProperty,null);
-            updateBar.Opacity=1.0;
-        }
-        if(body!=null) body.IsEnabled=!updating;
     }
 
     static string GitHub(string args,string dir) {
@@ -194,16 +206,19 @@ partial class RippleWindows {
         if(new FileInfo(path).Length>limit)throw new InvalidDataException();
     }
 
+    void ReceiveUpdate(string tag){
+        if(updating && notices.Count>0 && notices[0]==Notice.Update)return;
+        if(available!=tag){updateDismissed=false;updateError=null;}
+        available=tag;
+        RefreshUpdateBar();
+    }
     void StartReleaseChecks() {
         releaseTimer=new Timer(delegate(object state){
             try {
                 string tag=LatestTag();
                 if(tag==null)return;
                 Dispatcher.BeginInvoke(new Action(delegate {
-                    if(updating)return;
-                    if(available!=tag) updateDismissed=false;
-                    available=tag;
-                    RefreshUpdateBar();
+                    ReceiveUpdate(tag);
                 }));
             } catch(Exception ex){Debug.WriteLine(ex.Message);}
         },null,2000,6*60*60*1000);
@@ -211,7 +226,7 @@ partial class RippleWindows {
     }
 
     void BeginUpdate(){
-        if(page=="Repair" || updating || busy || changing || authBusy || IsAdmin || available==null)return;
+        if(notices.Count==0 || notices[0]!=Notice.Update || page=="Repair" || updating || busy || changing || authBusy || IsAdmin || available==null)return;
         ResetStop();updating=true;
         RefreshUpdateBar();
         string tag=available;

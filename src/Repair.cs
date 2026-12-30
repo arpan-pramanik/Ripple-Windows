@@ -54,7 +54,7 @@ partial class RippleWindows {
         panel.Children.Add(Gap(Row("Windows acting up?","Repair it first. Come back after the restart to clean up.",button),16));
     }
     void OpenRepair(){
-        if(busy || updating || restartPending)return;
+        if(busy || updating || restartPending || !RequirementsReady())return;
         error="";
         Draw("Repair");
     }

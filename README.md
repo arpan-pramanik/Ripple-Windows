@@ -39,9 +39,10 @@ Ripple handles `update.txt` itself. If you’re using a version older than **1.0
 ### Your first run
 
 1. Read and accept the terms. For a local session, open **Settings → Continue offline**. Google sign-in needs a Google desktop client configured on the PC.
-2. Windows asks for admin access for system cleanup, repairs and restore points. You can decline and still run a scan. Choose **Allow admin access** later if you need it.
-3. Check the selected apps under **Apps**. Ripple can miss signs that you’ve used one. Choose the caches to clear under **Cleanup**. I’d leave **Prefetch** alone, especially on a hard drive.
-4. Open **Review changes**, read through the list and save your work before applying it.
+2. If a component is missing, a banner offers setup. Review the download or repair before confirming. You can skip WinGet if you only want to clean up Windows. Setup and update notices appear one at a time.
+3. Windows asks for admin access for system cleanup, repairs and restore points. You can decline and still run a scan. Choose **Allow admin access** later if you need it.
+4. Check the selected apps under **Apps**. Ripple can miss signs that you’ve used one. Choose the caches to clear under **Cleanup**. I’d leave **Prefetch** alone, especially on a hard drive.
+5. Open **Review changes**, read through the list and save your work before applying it.
 
 > [!IMPORTANT]
 > Uninstalling an app can erase data it stores locally. Back up anything you want to keep. Use **Restore → Create point** to confirm you have a restore point. Ripple can continue even if Windows can’t create one.
@@ -51,6 +52,17 @@ Ripple handles `update.txt` itself. If you’re using a version older than **1.0
 Ripple is a C# desktop app built with WPF and Windows PowerShell. It targets Windows 10 and 11 with Windows PowerShell 5.1 and .NET Framework 4.8. On Windows 11 ARM64, use .NET Framework 4.8.1.
 
 I’ve tested 32-bit and 64-bit processes on x64 Windows. Native 32-bit Windows and ARM64 hardware still need testing.
+
+<details>
+<summary><strong>What happens if something is missing?</strong></summary>
+
+Ripple checks for .NET Framework and Windows PowerShell before starting a scan. It can download the Microsoft .NET Framework installer. Windows PowerShell 5.1 comes with Windows 10 version 1607 and later. If it’s missing, Ripple offers a separate repair using DISM and System File Checker. Older builds need Windows Update.
+
+WinGet is optional for cleanup. On Windows 10 version 1809 or later, Ripple can download Microsoft App Installer and its dependencies for your PC. Try the app install or download again once setup finishes.
+
+You can cancel a download before it reaches Windows setup. After that, follow the installer prompts. If Windows asks for a restart, save your work and restart when ready. If the Windows runtime is too damaged for Ripple to open, use Windows Update or Windows recovery first.
+
+</details>
 
 <details>
 <summary><strong>Updates and downloads</strong></summary>

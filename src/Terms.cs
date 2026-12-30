@@ -22,9 +22,11 @@ partial class RippleWindows {
             started=true;
             StartReleaseChecks();
             if(ResumeRepair())return;
-            OpenSession();
         }
+        waitingForEngine=!RequirementsReady(false,true);
         Draw("Overview");
+        if(waitingForEngine)return;
+        if(!AdminReady)OpenSession();
         if(!scanned&&!busy)Run("scan");
     }
     void ConsentRow(StackPanel p,Button google,Button offline){
