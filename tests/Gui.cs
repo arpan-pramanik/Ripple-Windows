@@ -81,8 +81,27 @@ partial class RippleWindows {
             &&packages.Count(p=>p[2]==x[3])==1&&WingetArgs(x[3]).Contains("--exact")),"all project sites and package references");
         Check(catalog.Any(x=>Matches(x[1],"Windows Media Player")&&x[2]=="VLC")&&
             catalog.Any(x=>Matches(x[1],"Microsoft Office")&&x[2]=="LibreOffice"),"media and Office replacements");
-        w.Draw("Alternatives");w.RenderPage("Alternatives");
-        w.FollowTheme(true);w.Draw("Alternatives");w.RenderPage("AlternativesDark");
+        w.Draw("Alternatives");w.RenderPage("Alternatives",1080,695);
+        foreach(int width in new[]{1080,800}){
+            if(width==800)w.RenderPage("AlternativesSmall",width,480);
+            var root=(FrameworkElement)w.Content;
+            var buttons=Buttons(root).ToList();
+            var sites=buttons.Where(b=>AutomationProperties.GetName(b).EndsWith(" website")).ToList();
+            var installs=buttons.Where(b=>AutomationProperties.GetName(b)=="Install").ToList();
+            Check(sites.Count==20 && installs.Count==sites.Count && sites.All(b=>b.Width==36&&b.ToolTip!=null),"website icon for each alternative at "+width);
+            var install=installs.First();
+            var site=sites.First();
+            var a=site.TranslatePoint(new Point(0,0),root);
+            var bpos=install.TranslatePoint(new Point(0,0),root);
+            Check(Math.Abs(a.Y-bpos.Y)<1 && a.X+site.ActualWidth<bpos.X &&
+                Math.Abs(bpos.X+install.ActualWidth-(width-36))<=1,"align website and install actions at "+width);
+            var content=(FrameworkElement)w.pageScroller.Content;
+            Check(Math.Abs(content.ActualWidth-(width-224-40))<=1,"equal page margins at "+width);
+            w.pageScroller.ScrollToEnd();root.UpdateLayout();
+            Check(w.pageScroller.VerticalOffset>0 && Math.Abs(w.pageScroller.VerticalOffset-w.pageScroller.ScrollableHeight)<1,"scroll to last result at "+width);
+            w.pageScroller.ScrollToTop();root.UpdateLayout();
+        }
+        w.FollowTheme(true);w.Draw("Alternatives");w.RenderPage("AlternativesDark",1080,695);
         w.FollowTheme(false);w.Draw("Alternatives");
         w.Click("Show more");w.RenderPage("AlternativesMore");
         Check(Buttons((UIElement)w.Content).Count(b=>AutomationProperties.GetName(b)=="Install")==40,"show another page of alternatives");
@@ -319,6 +338,8 @@ partial class RippleWindows {
         Check(ReferenceEquals(w.mainColumn,keptMain) && w.railBorder.Width==224 && w.railNavButtons.All(b=>b.Width==188) && w.railFootExpanded.Visibility==Visibility.Visible,"rail expands in place without rebuilding page");
         w.railPinned=false;
         w.Draw("Overview");w.RenderPage("Compact",800,480);
+        var compactAdmin=Buttons((UIElement)w.Content).First(x=>AutomationProperties.GetName(x)=="Allow admin access");
+        Check(compactAdmin.ActualWidth>=((FrameworkElement)compactAdmin.Content).DesiredSize.Width+compactAdmin.Padding.Left+compactAdmin.Padding.Right-1,"admin action fits with expanded sidebar");
         Check(Buttons((UIElement)w.Content).Any(x=>AutomationProperties.GetName(x)=="Sign in"),"offline sidebar sign-in button");
         int code=Execute(w.Plan("scan"),w.Receive);
         File.WriteAllText(@"build\scan.log",w.transcript.ToString());

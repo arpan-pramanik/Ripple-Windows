@@ -254,7 +254,7 @@ partial class RippleWindows {
         s.Children.Add(Text(value,20,onTone,true,true));
         var cap=Text(caption,11,onTone);cap.Opacity=0.76;
         s.Children.Add(cap);
-        return Gap(Box(surfaceLowest,ShapeM,s,14,8),0,0,0,8);
+        return Box(surfaceLowest,ShapeM,s,11,8);
     }
     // Shapes consecutive Border rows inside a panel into a connected M3 list group.
     void ApplyGroup(StackPanel group){
@@ -277,8 +277,8 @@ partial class RippleWindows {
                 parentBtn.Tag=items[i].CornerRadius;
         }
     }
-    void Label(StackPanel p,string text){p.Children.Add(Gap(Text(text,12,primary,true),14,7,2));}
-    void Note(StackPanel p,string text){p.Children.Add(Gap(Text(text,13,sub),0,10,2));}
+    void Label(StackPanel p,string text){p.Children.Add(Gap(Text(text,12,primary,true),p.Children.Count==0?0:14,7));}
+    void Note(StackPanel p,string text){p.Children.Add(Gap(Text(text,13,sub),0,10));}
     void Toggle(StackPanel p,string name,string detail,bool selected,Action<bool> change){
         p.Children.Add(Row(name,detail,Switch(name,selected,v=>{change(v);return true;})));
     }

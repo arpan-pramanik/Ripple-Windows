@@ -13,7 +13,7 @@ See what will change before you apply it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/alternatives-dark.png">
-  <img src="assets/alternatives.png" width="960" alt="Ripple’s Alternatives page showing open source replacements for Windows apps, including VLC for Media Player">
+  <img src="assets/alternatives.png" width="960" alt="Ripple’s Alternatives page with a website icon beside each Install button, including VLC for Media Player">
 </picture>
 
 </div>

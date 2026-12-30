@@ -85,10 +85,10 @@ partial class RippleWindows {
         railFootCollapsed=accIconBtn;
         footHost.Children.Add(accIconBtn);
         var footExp=Stack();
-        footExp.Margin=new Thickness(12,0,12,0);
+        footExp.Margin=new Thickness(18,0,18,0);
         footExp.Children.Add(Gap(AccountCard(false),0,6,0,0));
         footExp.Children.Add(LinkBtn("Terms and conditions",ShowTerms,12,sub));
-        var meta=new DockPanel{Margin=new Thickness(6,0,6,0)};
+        var meta=new DockPanel();
         var web=LinkBtn("arpanpramanik.in",()=>Open("https://arpanpramanik.in"),12,primary);
         Right(meta,web);
         meta.Children.Add(Text("v1.0.1",11,sub));
@@ -109,7 +109,7 @@ partial class RippleWindows {
                 hdr.TextWrapping=TextWrapping.NoWrap;
                 hdr.HorizontalAlignment=HorizontalAlignment.Left;
                 hdr.VerticalAlignment=VerticalAlignment.Center;
-                hdr.Margin=new Thickness(22,0,0,0);
+                hdr.Margin=new Thickness(18,0,0,0);
                 secGrid.Children.Add(div);
                 secGrid.Children.Add(hdr);
                 railDividers.Add(div);
@@ -129,7 +129,7 @@ partial class RippleWindows {
             lbl.TextWrapping=TextWrapping.NoWrap;
             lbl.HorizontalAlignment=HorizontalAlignment.Left;
             lbl.VerticalAlignment=VerticalAlignment.Center;
-            lbl.Margin=new Thickness(33,0,0,0);
+            lbl.Margin=new Thickness(34,0,0,0);
             railLabels.Add(lbl);
             rowGrid.Children.Add(lbl);
             var b=new Button{
@@ -160,34 +160,32 @@ partial class RippleWindows {
         root.Children.Add(rail);
         ApplyRailState(false);
         // Main workspace column with header action bar.
-        var main=new DockPanel{Margin=new Thickness(20,16,16,14)};
+        var main=new DockPanel{Margin=new Thickness(20,16,20,14)};
         mainColumn=main;
-        var top=new DockPanel{Margin=new Thickness(0,0,12,0)};
+        var top=new DockPanel{MinHeight=40};
         var headerActions=Stack(true);
         if(busy)headerActions.Children.Add(StopButton());
-        if(page!="Overview" && page!="Review" && page!="Restore" && page!="Get apps" && page!="Alternatives" && page!="Uninstall" && page!="Components" && page!="Setup media" && !busy){
-            if(needsScan||!scanned) headerActions.Children.Add(Btn("Scan again",()=>Run("scan"),"\uE72C",true));
-            else headerActions.Children.Add(Btn("Review changes",()=>Draw("Review"),"\uE72A",true));
+        bool showReview=page!="Overview" && page!="Review" && page!="Restore" && page!="Get apps" &&
+            page!="Alternatives" && page!="Uninstall" && page!="Components" && page!="Setup media";
+        if(!busy && showReview && (needsScan||!scanned)){
+            headerActions.Children.Add(Btn("Scan again",()=>Run("scan"),"\uE72C",true));
+        }else if(!busy){
+            if(showReview)headerActions.Children.Add(Gap(Btn("Review changes",()=>Draw("Review"),"\uE72A",true),0,0,0,8));
+            headerActions.Children.Add(Tool("Scan again","\uE72C",()=>Run("scan"),true));
         }
-        var reload=Tool("Scan again","\uE72C",()=>Run("scan"),true);
-        reload.IsEnabled=!busy;
-        if(page=="Overview" || page=="Review" || page=="Restore" || page=="Get apps" || page=="Alternatives" || page=="Uninstall" || page=="Components" || page=="Setup media" || busy)
-            headerActions.Children.Add(reload);
-        else headerActions.Children.Add(Gap(reload,0,0,8));
         Right(top,headerActions);
         var titleBlock=Stack();
         titleBlock.Children.Add(Text(page=="Review"?"Review changes":page,25,ink,true));
-        string subStatus=page=="Overview"?(busy?"Scanning your PC":needsScan?"Scan required":scanned?"Ready to review":"Ready"):
-            page=="Review"?"Confirm your selected changes before applying":
+        string subStatus=page=="Review"?"Confirm your selected changes before applying":
             page=="Activity"?(busy?(stopSignal.WaitOne(0)?"Stopping safely":"In progress"):cancelled?"Cancelled":complete?"Run complete":blocked||error!=""?"Needs attention":"Log history"):
             "";
         if(subStatus!="") titleBlock.Children.Add(Text(subStatus,12,sub));
         top.Children.Add(titleBlock);
-        DockTop(main,Gap(top,0,12,2));
+        DockTop(main,Gap(top,0,12));
         updateBar=new Border{Visibility=Visibility.Collapsed};
         DockTop(main,updateBar);
         var content=Stack();content.VerticalAlignment=VerticalAlignment.Top;
-        content.Margin=new Thickness(0,0,12,8);
+        content.Margin=new Thickness(0,0,0,8);
         switch(page){
             case "Overview":Overview(content);break;
             case "Tune":Preferences(content);break;
@@ -246,7 +244,11 @@ partial class RippleWindows {
             case "Review":Review(content);break;
             case "Activity":Activity(content);break;
         }
-        pageScroller=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Content=content};
+        pageScroller=new ScrollViewer{
+            Template=(ControlTemplate)Application.Current.Resources["PageScroll"],Margin=new Thickness(0,0,-16,0),
+            VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,
+            Content=content
+        };
         main.Children.Add(pageScroller);root.Children.Add(main);ShowBody(root);
         if(restoreScroll>0){
             double targetOffset=restoreScroll;
@@ -266,13 +268,15 @@ partial class RippleWindows {
         var heroGrid=new Grid();
         heroGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1.65,GridUnitType.Star)});
         heroGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(12)});
-        heroGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+        heroGrid.ColumnDefinitions.Add(new ColumnDefinition{MinWidth=224,Width=new GridLength(1,GridUnitType.Star)});
         // Left: Readiness + stats + primary action.
         var heroInner=new DockPanel();
-        if(!railCollapsed){
-            var art=Mark(true);art.Width=84;art.Height=84;art.VerticalAlignment=VerticalAlignment.Top;
-            Right(heroInner,Gap(art,4,0,12,2));
-        }
+        var art=Mark(true);art.Width=84;art.Height=84;art.VerticalAlignment=VerticalAlignment.Top;
+        Right(heroInner,Gap(art,4,0,12,2));
+        // The sidebar can expand without rebuilding Overview.
+        heroInner.SizeChanged+=delegate{
+            art.Visibility=heroInner.ActualWidth>=400?Visibility.Visible:Visibility.Collapsed;
+        };
         var heroText=Stack();
         string title=busy?"Scanning your PC":error!=""?"Scan interrupted":needsScan?stage:"Ready to review";
         heroText.Children.Add(Text(title,24,onTone,true));
@@ -288,14 +292,14 @@ partial class RippleWindows {
             stats.Children.Add(Gap(StatChip(SizeText(),"user cache"),0,6,0,8));
             stats.Children.Add(Gap(StatChip(apps.Count.ToString(),"optional apps"),0,6,0,8));
             int plannedCount=hide.Count(x=>x)+picks.Count+apps.Count(x=>x.chosen);
-            stats.Children.Add(Gap(StatChip(plannedCount.ToString(),"selected"),0,6,0,8));
+            stats.Children.Add(Gap(StatChip(plannedCount.ToString(),"selected"),0,6));
             heroText.Children.Add(Gap(stats,0,8));
             var action=Btn(scanned?"Review changes":"Scan again",()=>{if(scanned) Draw("Review");else Run("scan");},scanned?"\uE72A":"\uE72C",true);
             action.HorizontalAlignment=HorizontalAlignment.Left;
             heroText.Children.Add(action);
         }
         heroInner.Children.Add(heroText);
-        var heroCard=Box(tone,ShapeXXL,heroInner,22,20);
+        var heroCard=Box(tone,ShapeXXL,heroInner,20,20);
         heroCard.VerticalAlignment=VerticalAlignment.Stretch;
         Grid.SetColumn(heroCard,0);
         heroGrid.Children.Add(heroCard);
@@ -327,7 +331,7 @@ partial class RippleWindows {
         var sideCard=Box(surface,ShapeXXL,sideStack,20,18);
         Grid.SetColumn(sideCard,2);
         heroGrid.Children.Add(sideCard);
-        p.Children.Add(Gap(heroGrid,0,12));
+        p.Children.Add(heroGrid);
         // Symmetric 2x3 interactive plan grid.
         Label(p,"Your plan");
         int count=hide.Count(x=>x);

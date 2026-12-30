@@ -93,19 +93,20 @@ Games|MAME frontends, LaunchBox|RetroArch|Libretro.RetroArch|Manage compatible e
         Browser(p,"Try Office, Media Player or Photoshop",new[]{"All"}.Concat(items.Select(x=>x[0])),alternativeGroup,x=>alternativeGroup=x,(list,group,query)=>{
             var found=items.Where(c=>(group=="All"||group==c[0])&&Matches(String.Join(" ",c),query)).ToArray();
             if(found.Length==0){Note(list,"Try a different category or a shorter name.");return;}
-            Label(list,Summary(found.Length,"open-source option","open-source options"));
+            list.Children.Add(Gap(Text(Summary(found.Length,"open-source option","open-source options"),12,primary,true),2,8));
             var rows=Stack();list.Children.Add(rows);
             Action<int> more=null;
             more=offset=>{
                 if(list.Children.Count>2)list.Children.RemoveAt(2);
                 foreach(var entry in found.Skip(offset).Take(20)){
                     var item=entry;
-                    var actions=Stack();
+                    var actions=Stack(true);
+                    var site=Tool("Open "+item[2]+" website","ExternalLink",()=>Open("https://"+item[5]));
+                    site.ToolTip="Open "+item[2]+" website\n"+item[5];
+                    actions.Children.Add(Gap(site,0,0,0,6));
                     var install=Btn("Install",()=>InstallQueue(packages.Where(x=>x[2]==item[3]).ToArray()),"",false,true);
                     install.ToolTip="Install "+item[2]+" with WinGet";
                     actions.Children.Add(install);
-                    var site=LinkBtn("Website",()=>Open("https://"+item[5]),12,primary);
-                    site.ToolTip=item[5];actions.Children.Add(Gap(site,4));
                     rows.Children.Add(Row(item[2],"For "+item[1]+"\n"+item[4]+"  /  "+item[6],actions));
                 }
                 ApplyGroup(rows);

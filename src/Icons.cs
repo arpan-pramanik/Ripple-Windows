@@ -9,6 +9,7 @@ partial class RippleWindows {
 
     // Material-inspired rounded 24x24 icon paths, frozen once to keep rendering fast.
     static readonly Dictionary<string,string> iconPaths=new Dictionary<string,string>{
+        {"ExternalLink","M11 5 H5 A2 2 0 0 0 3 7 V19 A2 2 0 0 0 5 21 H17 A2 2 0 0 0 19 19 V13 M14 3 H21 V10 M21 3 L11 13"},
         {"Alternatives","M4 7 H19 M15 3 L19 7 15 11 M20 17 H5 M9 13 L5 17 9 21"},
         {"Uninstall","M4 5 H20 V19 H4 Z M8 12 H16"},
         // Navigation destinations

@@ -100,7 +100,7 @@ partial class RippleWindows {
         if(updating) info.Children.Add(Gap(ProgressIndicator(),6,0));
         row.Children.Add(info);
         updateBar.Child=Box(surface,ShapeXL,row,14,10);
-        updateBar.Margin=new Thickness(0,0,12,12);
+        updateBar.Margin=new Thickness(0,0,0,12);
         if(justAppeared && motion){
             updateBar.Opacity=0.0;
             AnimateDouble(updateBar,updateBar,OpacityProperty,1.0,MotionShort,EnterEase);
