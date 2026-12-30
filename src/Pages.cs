@@ -92,8 +92,8 @@ partial class RippleWindows {
         var web=LinkBtn("arpanpramanik.in",()=>Open("https://arpanpramanik.in"),12,primary);
         Right(meta,web);
         var coffee=LinkBtn("Buy me a coffee",()=>Open("https://buymeacoffee.com/arpanpramaz"),12,primary);
-        Right(meta,coffee);
-        meta.Children.Add(Text("v1.0.2",11,sub));
+        footExp.Children.Add(coffee);
+        meta.Children.Add(Text("v1.0.3",11,sub));
         footExp.Children.Add(meta);
         railFootExpanded=footExp;
         footHost.Children.Add(footExp);

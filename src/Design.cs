@@ -150,7 +150,7 @@ partial class RippleWindows {
         return b;
     }
     // M3 Expressive connected button group: active item expands into a filled pill.
-    FrameworkElement Segmented(string[] labels,int selected,Action<int> choose,string[] swatches=null){
+    FrameworkElement Segmented(string[] labels,int selected,Action<int> choose,string[] tintBg=null,string[] tintFg=null,string[] activeBg=null,string[] activeFg=null){
         var row=Stack(true);
         for(int i=0;i<labels.Length;i++){
             int index=i;
@@ -159,15 +159,10 @@ partial class RippleWindows {
             double bl=(i==0||active)?ShapeL:ShapeXS;
             double tr=(i==labels.Length-1||active)?ShapeL:ShapeXS;
             double br=(i==labels.Length-1||active)?ShapeL:ShapeXS;
-            string fg=active?onPrimary:onSecondaryContainer;
-            string fill=active?primary:surfaceHigh;
+            string fg=active?((activeFg!=null && i<activeFg.Length)?activeFg[i]:onPrimary):((tintFg!=null && i<tintFg.Length)?tintFg[i]:onSecondaryContainer);
+            string fill=active?((activeBg!=null && i<activeBg.Length)?activeBg[i]:primary):((tintBg!=null && i<tintBg.Length)?tintBg[i]:surfaceHigh);
             var h=Stack(true);
-            if(swatches!=null && i<swatches.Length){
-                var dot=new Ellipse{Width=11,Height=11,Fill=B(swatches[i])};
-                h.Children.Add(Gap(dot,0,0,0,7));
-            } else if(active){
-                h.Children.Add(Gap(Glyph("\uE73E",12,fg),0,0,0,6));
-            }
+            if(active) h.Children.Add(Gap(Glyph("\uE73E",12,fg),0,0,0,6));
             h.Children.Add(Text(labels[i],13,fg,true));
             var b=new Button{
                 Style=(Style)Application.Current.Resources["SegmentButton"],
