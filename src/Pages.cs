@@ -91,6 +91,8 @@ partial class RippleWindows {
         var meta=new DockPanel();
         var web=LinkBtn("arpanpramanik.in",()=>Open("https://arpanpramanik.in"),12,primary);
         Right(meta,web);
+        var coffee=LinkBtn("Buy me a coffee",()=>Open("https://buymeacoffee.com/arpanpramaz"),12,primary);
+        Right(meta,coffee);
         meta.Children.Add(Text("v1.0.2",11,sub));
         footExp.Children.Add(meta);
         railFootExpanded=footExp;
@@ -200,9 +202,12 @@ partial class RippleWindows {
                 var lookGroup=Stack();
                 string[] paletteIds={"sakura","mint","mono"};
                 string[] paletteLabels={"Sakura","Mint","Mono"};
-                string[] paletteSwatches={"#D45D8B","#009A72","#63636B"};
+                string[] paletteTintBg=dark?new[]{"#4A2032","#143B2E","#2C2C33"}:new[]{"#FCE4EE","#D7F3E4","#E5E5EA"};
+                string[] paletteTintFg=dark?new[]{"#FFD8E6","#C2F2DC","#E4E4E7"}:new[]{"#5B1735","#0B3B2C","#27272A"};
+                string[] paletteActiveBg=dark?new[]{"#FFB0CC","#82E2BF","#E4E4E7"}:new[]{"#9E335C","#006B50","#27272A"};
+                string[] paletteActiveFg=dark?new[]{"#630830","#003828","#18181B"}:new[]{"#FFFFFF","#FFFFFF","#FFFFFF"};
                 int pIdx=Math.Max(0,Array.IndexOf(paletteIds,paletteName));
-                lookGroup.Children.Add(Row("Color palette","Choose the accent color for Ripple Windows.",Segmented(paletteLabels,pIdx,i=>SetPalette(paletteIds[i]),paletteSwatches),"\uE790",0));
+                lookGroup.Children.Add(Row("Color palette","Choose the accent color for Ripple Windows.",Segmented(paletteLabels,pIdx,i=>SetPalette(paletteIds[i]),paletteTintBg,paletteTintFg,paletteActiveBg,paletteActiveFg),"\uE790",0));
                 string[] modeIds={"light","dark","system"};
                 string[] modeLabels={"Light","Dark","System"};
                 int mIdx=Math.Max(0,Array.IndexOf(modeIds,themeMode));

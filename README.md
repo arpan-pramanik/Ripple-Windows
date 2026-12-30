@@ -11,6 +11,8 @@ See what will change before you apply it.
 
 **[Download for Windows](https://github.com/arpan-pramanik/Ripple-Windows/releases/latest)** &nbsp; · &nbsp; [How to install](#how-to-install) &nbsp; · &nbsp; [Technical stuff](#technical-stuff) &nbsp; · &nbsp; [Why this was made](#why-this-was-made)
 
+[Support Ripple Windows](https://buymeacoffee.com/arpanpramaz)
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/alternatives-dark.png">
   <img src="assets/alternatives.png" width="960" alt="Ripple’s Alternatives page with a website icon beside each Install button, including VLC for Media Player">
@@ -35,6 +37,21 @@ Open the [latest release](https://github.com/arpan-pramanik/Ripple-Windows/relea
 | **Portable** · `-portable.zip` | Extract the whole folder and open `RippleWindows.exe`. Keep the fonts beside it. |
 
 Ripple handles `update.txt` itself. If you’re using a version older than **1.0.0**, download your preferred build manually once. From **1.0.0** onward, use **Update now** in the app.
+
+### If Windows blocks the download
+
+Because personal GitHub builds are unsigned, Windows or your browser can pause the file the first time you run it. Confirm the file came from [Releases](https://github.com/arpan-pramanik/Ripple-Windows/releases) before allowing it.
+
+1. **Microsoft Defender SmartScreen (`Windows protected your PC`):** Click **More info**, then click **Run anyway**.
+2. **Downloaded `.zip` or `.msi` marked blocked:** Right-click the `.zip` (before extracting) or `.msi` → **Properties** → tick **Unblock** under **Security** → click **Apply** → **OK**. Or unblock in Windows PowerShell:
+
+```powershell
+Unblock-File -Path .\RippleWindows-*.zip
+```
+
+3. **Browser download warning:** Open your browser downloads list and choose **Keep** → **Show more** → **Keep anyway**.
+4. **Windows 11 Smart App Control (`An app was blocked` with no `Run anyway` button):** Open **Windows Security → App & browser control → Smart App Control settings**. If it is set to **On**, unsigned binaries are blocked. Either [build Ripple locally from source](#technical-stuff) with `.\build.ps1 -NoMsi`, or switch Smart App Control to **Off** only if you are comfortable doing so (Windows 11 requires resetting Windows to turn Smart App Control back on once switched Off).
+5. **Controlled folder access:** If Defender blocks folder writes, allow `RippleWindows.exe` under **Windows Security → Virus & threat protection → Manage ransomware protection → Allow an app through Controlled folder access**. Logs also fall back to `%LOCALAPPDATA%\Ripple Windows\Logs` automatically.
 
 ### Your first run
 
