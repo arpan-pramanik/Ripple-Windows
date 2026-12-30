@@ -56,7 +56,7 @@ function Initialize-RunLog($mode, $plan) {
         $accountLabel = if ($plan.account -eq "Google") { "Google" } else { "Offline mode" }
         $header = @(
             '============================================================',
-            'Ripple Windows (Alpha) v0.0.7 - Run Log',
+            'Ripple Windows (Alpha) v0.0.8 - Run Log',
             "Started      : $($script:startedAt.ToString('yyyy-MM-dd HH:mm:ss zzz', [Globalization.CultureInfo]::InvariantCulture))",
             "Run ID       : $runId",
             "Mode         : $mode",
@@ -115,7 +115,22 @@ function Test-IsAdmin {
     try {
         $id = [Security.Principal.WindowsIdentity]::GetCurrent()
         return ([Security.Principal.WindowsPrincipal]::new($id)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-    } catch { return $false }
+    } catch { throw 'Could not verify Windows access.' }
+}
+function Invoke-RippleMaintenance([int]$task) {
+    if ($task -lt 1 -or $task -gt 5) { throw 'Unknown Windows task.' }
+    [Console]::WriteLine("ADMIN|$task")
+    while ($null -ne ($reply = [Console]::ReadLine())) {
+        if ($reply -eq 'EXIT|0') { return }
+        if (!$reply.StartsWith('LINE|')) { break }
+        $message=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($reply.Substring(5)))
+        if ($message.StartsWith('STAGE|')) { Stage $message.Substring(6) }
+        elseif ($message.StartsWith('LOG|')) {
+            Write-LogFile $message.Substring(4)
+            [Console]::WriteLine($message)
+        } else { Report $message }
+    }
+    throw 'Windows maintenance did not finish. Check administrator access and the activity log.'
 }
 function New-VerifiedPoint {
     # Only a fixed command and locally generated ID cross the privilege boundary.
@@ -127,24 +142,7 @@ function New-VerifiedPoint {
         Report "Windows verified the restore point $description"
         return
     }
-    $commands = @'
-$ErrorActionPreference = 'Stop'
-try {
-    Checkpoint-Computer -Description $description -RestorePointType MODIFY_SETTINGS -WarningAction SilentlyContinue
-    $match = Get-ComputerRestorePoint | Where-Object { $_.Description -eq $description }
-    if ($match) { exit 0 }
-    exit 2
-} catch { exit 1 }
-'@
-    $body = '$description = ' + "'$description'" + [Environment]::NewLine + $commands
-    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($body))
-    $exe = "$win\System32\WindowsPowerShell\v1.0\powershell.exe"
-    $child = Start-Process -FilePath $exe -WorkingDirectory "$win\System32" -Verb RunAs -WindowStyle Hidden -PassThru -ArgumentList "-NoLogo -NoProfile -NonInteractive -EncodedCommand $encoded"
-    try {
-        $child.WaitForExit()
-        if ($child.ExitCode -ne 0) { throw 'Windows did not confirm a new restore point (System Protection may be off or a point was already created in the last 24 hours).' }
-    } finally { $child.Dispose() }
-    Report "Windows verified the restore point $description"
+    Invoke-RippleMaintenance 1
 }
 function Confirm-Protection([switch]$AllowContinue) {
     Stage 'Creating a Windows restore point'
@@ -156,7 +154,7 @@ function Confirm-Protection([switch]$AllowContinue) {
             return $true
         }
         Warn $reason
-        [Console]::WriteLine("BLOCKED|No new restore point was created ($reason). Check System Protection or restart Ripple Windows as administrator.")
+        [Console]::WriteLine("BLOCKED|No new restore point was created ($reason). Check System Protection or request administrator access in Ripple.")
         return $false
     }
 }
@@ -231,38 +229,8 @@ function Invoke-SystemStage {
         Invoke-SystemStageDirect
         return
     }
-    $encoded = Get-SystemCommand
-    $systemLog = "$win\Logs\Wisor-$runId.log"
-    if ($SkipRepair) { Report 'Approve the prompt for system cleanup.' } else { Report 'Approve the prompt for Windows repair.' }
-    Report "System log - $systemLog"
-    $exe = "$win\System32\WindowsPowerShell\v1.0\powershell.exe"
-    try {
-        $child = Start-Process -FilePath $exe -WorkingDirectory "$win\System32" -Verb RunAs -WindowStyle Hidden -PassThru -ArgumentList "-NoLogo -NoProfile -NonInteractive -EncodedCommand $encoded"
-    } catch {
-        Warn "Administrator approval was not granted. $($_.Exception.Message)"
-        return
-    }
-    $seen = 0
-    do {
-        $done = $child.WaitForExit(850)
-        if ([IO.File]::Exists($systemLog)) {
-            try {
-                $stream = [IO.File]::Open($systemLog,'Open','Read','ReadWrite')
-                $reader = [IO.StreamReader]::new($stream,[Text.Encoding]::UTF8)
-                try { $lines = $reader.ReadToEnd() -split '\r?\n' }
-                finally { $reader.Dispose() }
-                while ($seen -lt ($lines.Length - 1)) {
-                    $line = $lines[$seen++]
-                    if ($line) { Report $line }
-                }
-            } catch {}
-        }
-    } until ($done)
-    $exitCode = $child.ExitCode
-    $child.Dispose()
-    if ($exitCode -ne 0 -or !$seen) {
-        Warn "Some system tasks needed administrator permissions or reported issues (exit $exitCode). See $systemLog."
-    }
+    $task = if (!$SkipRepair) {5} elseif (!$SkipSystemCache -and !$KeepPrefetch) {4} elseif (!$KeepPrefetch) {3} elseif (!$SkipSystemCache) {2} else {return}
+    try { Invoke-RippleMaintenance $task } catch { Warn $_.Exception.Message }
 }
 function Process-Apps {
     $packages = @(Get-AppxPackage -PackageTypeFilter Main | Where-Object { $appNames.ContainsKey($_.Name) } |
@@ -312,6 +280,7 @@ $script:exitCode = 1
 try {
     $plan = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($request)) | ConvertFrom-Json
     Assert-RunPlan $plan
+    if ((Test-IsAdmin) -and !($isolatedTestScan -and $plan.mode -eq 'scan')) {throw 'Account tasks require a standard Windows process.'}
     $Preview = $plan.mode -eq 'scan'
     $Undo = $plan.mode -eq 'restore'
     if ($build -lt 10240 -or ([Environment]::Is64BitOperatingSystem -and ![Environment]::Is64BitProcess) -or
@@ -367,7 +336,7 @@ try {
             [Console]::WriteLine("CACHE|$script:cacheFiles|$script:cacheBytes")
         }
         if (!$Preview -and ($plan.system -or $plan.prefetch)) {
-            Stage 'Waiting for Windows approval'
+            Stage 'Starting Windows cleanup'
             Invoke-SystemStage
         }
         $script:outcome = if ($script:issues) { 'Completed with warnings' } elseif ($Preview) { 'Scan complete' } else { 'Finished' }

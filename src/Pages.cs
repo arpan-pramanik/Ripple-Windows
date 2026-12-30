@@ -33,7 +33,7 @@ partial class RippleWindows {
         brand.Children.Add(Gap(word,0,0,10));DockTop(left,Gap(brand,3,24,13));
         var foot=Stack();
         foot.Children.Add(Gap(AccountCard(),0,12,8,8));
-        foot.Children.Add(Gap(Text("Alpha  •  v0.0.7",13,sub),0,3,16));
+        foot.Children.Add(Gap(Text("Alpha  •  v0.0.8",13,sub),0,3,16));
         var web=LinkBtn("arpanpramanik.in",()=>Open("https://arpanpramanik.in"),13,primary);
         web.HorizontalAlignment=HorizontalAlignment.Left;foot.Children.Add(Gap(web,0,0,16));
         Bottom(left,foot);
@@ -108,6 +108,7 @@ partial class RippleWindows {
         var action=Btn(busy?"Scanning…":scanned?"Review changes":"Scan again",()=>{if(scanned) Draw("Review");else Run("scan");},scanned?"\uE72A":"\uE72C",true);
         action.HorizontalAlignment=HorizontalAlignment.Left;action.IsEnabled=!busy;h.Children.Add(action);
         hero.Children.Add(h);p.Children.Add(Box(tone,30,hero,26,21));
+        if(!AdminReady && !busy)p.Children.Add(Row("Account access only","Windows maintenance is off.",Btn("Allow admin access",RequestAdmin)));
         if(afterRepair)Note(p,"Windows restarted. Review your cleanup choices when you're ready.");
         else RepairChoice(p);
         p.Children.Add(Gap(Text("Your plan",20,ink,true),24,12,5));
@@ -162,25 +163,29 @@ partial class RippleWindows {
         if(prefetch)caches.Add("Prefetch traces. Apps may open more slowly at first.");
         if(caches.Count>0)p.Children.Add(Row("Clear caches",String.Join("\n",caches),null,navIcons[3],1));
         Label(p,"Before you apply");
-        if(!IsAdmin && (protect||system||prefetch))
-            p.Children.Add(Row("Administrator access","Restart as admin so Windows allows restore points and system cleanup in one step. Otherwise Ripple Windows skips blocked admin tasks and continues with the rest.",Btn("Restart as admin",()=>RestartAsAdmin(),"\uE7EF",false,true)));
+        if(!AdminReady && (protect||system||prefetch))
+            p.Children.Add(Row("Account access only","Enable Windows maintenance for restore points and system cleanup. Your choices will stay here.",Btn("Allow admin access",RequestAdmin,"\uE7EF",false,true)));
         Toggle(p,"Create a Windows restore point","If approval is declined or Windows cannot create one, Ripple Windows logs a warning and continues with your other changes.",protect,v=>protect=v);
-        if(system||prefetch)p.Children.Add(Gap(Text(IsAdmin?"Running as administrator. All selected system tasks can run directly.":"Without admin approval, account changes, app removals, and user caches still run.",14,sub),13,5,6));
+        if(system||prefetch)p.Children.Add(Gap(Text(AdminReady?"Windows maintenance runs separately. Account changes stay under your Windows user.":"Without admin approval, account changes, app removals, and user caches still run.",14,sub),13,5,6));
         var bar=Stack(true);bar.HorizontalAlignment=HorizontalAlignment.Right;
         bar.Children.Add(Btn("Back",()=>Draw("Overview")));
         bar.Children.Add(Btn("Apply changes",()=>{
-            if(protect)Run("apply");
+            if(!AdminReady && (protect || system || prefetch)){
+                if(!user && !tune && !hide.Any(x=>x) && !apps.Any(x=>x.chosen)){RequestAdmin();return;}
+                Confirm("Apply account changes only?","Windows cleanup and restore points will be skipped. Selected app removals, account settings and user cache cleanup will still run. Removed app data cannot be recovered by Ripple.","Apply to my account",()=>Run("apply"));
+            } else if(protect)Run("apply");
             else Confirm("Continue without a new restore point?","Ripple Windows will still save your preference settings. Removed app data and cleared caches cannot be recovered by Ripple Windows.","Continue",()=>Run("apply"));
         },"\uE73E",true));
         p.Children.Add(Gap(bar,20));
     }
     void RestorePage(StackPanel p){
+        if(!AdminReady)p.Children.Add(Btn("Allow admin access",RequestAdmin));
         Note(p,"Start with preferences if a Windows setting changed. For a wider problem, use a restore point from before the change.");
         var undo=Btn("Undo settings",()=>Confirm("Undo Ripple Windows settings?","Restore saved preferences for this account across Ripple Windows runs. Settings changed since then are left alone. This does not reinstall apps or recover files.","Restore",()=>Run("restore")),"",true);
         undo.IsEnabled=!busy;
         p.Children.Add(Row("Ripple Windows preferences","Restore your saved appearance and background settings.",undo,"\uE7A7",0));
         Label(p,"Windows recovery");
-        var create=Btn("Create point",()=>Run("checkpoint"),"",false,true);
+        var create=Btn("Create point",()=>{if(!AdminReady)RequestAdmin();if(AdminReady)Run("checkpoint");},"",false,true);
         create.IsEnabled=!busy;
         p.Children.Add(Row("Save the current system state","Windows may limit new restore points to one per day. This requires administrator approval.",create));
         p.Children.Add(Row("System Protection","Check whether Windows can save restore points for your system drive.",Btn("Check settings",()=>Open(Path.Combine(Environment.SystemDirectory,"SystemPropertiesProtection.exe")),"",false,true)));
@@ -376,8 +381,8 @@ partial class RippleWindows {
         if(!String.IsNullOrEmpty(dir)){
             actions.Children.Add(Btn("Open log folder",()=>Open(dir),"\uE838"));
         }
-        if(!repairing && !IsAdmin && transcript.ToString().IndexOf("administrator",StringComparison.OrdinalIgnoreCase)>=0){
-            actions.Children.Add(Gap(Btn("Restart as admin",()=>RestartAsAdmin(),"\uE7EF",false,true),0,0,10));
+        if(!repairing && !AdminReady && transcript.ToString().IndexOf("administrator",StringComparison.OrdinalIgnoreCase)>=0){
+            actions.Children.Add(Gap(Btn("Allow admin access",RequestAdmin,"\uE7EF",false,true),0,0,10));
         }
         if(actions.Children.Count>0) p.Children.Add(Gap(actions,6));
     }

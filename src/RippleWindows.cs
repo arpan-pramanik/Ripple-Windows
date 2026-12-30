@@ -21,9 +21,9 @@ using Microsoft.Win32;
 
 [assembly:AssemblyTitle("Ripple Windows (Alpha)")]
 [assembly:AssemblyCompany("Arpan Pramanik")]
-[assembly:AssemblyVersion("0.0.7.0")]
-[assembly:AssemblyFileVersion("0.0.7.0")]
-[assembly:AssemblyInformationalVersion("0.0.7-alpha")]
+[assembly:AssemblyVersion("0.0.8.0")]
+[assembly:AssemblyFileVersion("0.0.8.0")]
+[assembly:AssemblyInformationalVersion("0.0.8-alpha")]
 
 partial class RippleWindows : Window {
     class AppItem {
@@ -56,28 +56,31 @@ partial class RippleWindows : Window {
             using (var identity = WindowsIdentity.GetCurrent()) {
                 return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
             }
-        } catch (Exception) { return false; }
+        } catch (Exception) { throw new InvalidOperationException("Could not verify Windows access."); }
     }
     static readonly bool IsAdmin = CheckIsAdmin();
+#if !TEST
     static Mutex appMutex;
+#endif
     [STAThread] static int Main(string[] args) {
         try {
+            if(args.Length>0 && args[0]=="--maintenance"){
+                try {return RunWorker(args);} catch(Exception ex){Debug.WriteLine(ex.Message);return 1;}
+            }
+#if !TEST
+            if(IsAdmin){
+                MessageBox.Show("Open Ripple normally from the Start menu or the app folder. It requests administrator access in a separate process.","Ripple Windows");
+                return 1;
+            }
+#endif
             var app = new Application();
             app.Resources = (ResourceDictionary)XamlReader.Parse(Resource("theme"));
 #if TEST
             return Tests();
 #else
             if(args.Length>0 && args[0]=="--apply-update")return ApplyUpdate(args);
-            bool elevatedRelaunch = args != null && args.Any(a => a == "--elevated");
-            bool first = false;
-            int attempts = elevatedRelaunch ? 12 : 1;
-            for (int i = 0; i < attempts; i++) {
-                appMutex = new Mutex(true, @"Local\WisorDesktop-003", out first);
-                if (first) break;
-                appMutex.Dispose();
-                appMutex = null;
-                if (i + 1 < attempts) Thread.Sleep(250);
-            }
+            bool first;
+            appMutex = new Mutex(true, @"Local\WisorDesktop-003", out first);
             if (!first) { MessageBox.Show("Ripple Windows is already open.","Ripple Windows"); return 0; }
             try {
                 var w=new RippleWindows();
@@ -85,6 +88,7 @@ partial class RippleWindows : Window {
                 w.Loaded += delegate {
                     w.StartReleaseChecks();
                     if(w.ResumeRepair())return;
+                    OpenSession();
                     if (w.account.IsSignedIn || w.account.mode=="offline") {
                         w.Draw("Overview");
                         w.Run("scan");
@@ -94,6 +98,7 @@ partial class RippleWindows : Window {
                 };
                 return app.Run(w);
             } finally {
+                EndSession();
                 if (appMutex != null) {
                     try { appMutex.ReleaseMutex(); } catch (Exception) { }
                     appMutex.Dispose();
@@ -130,7 +135,7 @@ partial class RippleWindows : Window {
         dark=WindowsDark();
         SourceInitialized+=delegate { ((HwndSource)PresentationSource.FromVisual(this)).AddHook(ThemeNotice); };
         Activated+=delegate { FollowTheme(WindowsDark()); };
-        Title="Ripple Windows (Alpha)   •   v0.0.7";
+        Title="Ripple Windows (Alpha)   •   v0.0.8";
         Width=Math.Min(1100,SystemParameters.WorkArea.Width);
         Height=Math.Min(796,SystemParameters.WorkArea.Height);
         MinWidth=Math.Min(816,Width); MinHeight=Math.Min(544,Height);
@@ -289,23 +294,61 @@ partial class RippleWindows : Window {
         });
     }
     static int Execute(string plan,Action<string> receive){
+        string script="$request='"+Convert.ToBase64String(Encoding.UTF8.GetBytes(plan))+"'\r\n"+Resource("engine");
+#if TEST
+        if(IsAdmin && new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(plan)["mode"].ToString()=="scan")
+            script="$isolatedTestScan=$true\r\n"+script;
+#endif
+        return RunPowerShell(script,receive,false,AllowedJobs(plan));
+    }
+    static Queue<int> AllowedJobs(string request){
+        var plan=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(request);
+        var jobs=new Queue<int>();
+        string mode=(string)plan["mode"];
+        if(mode=="checkpoint")jobs.Enqueue(1);
+        if(mode=="repair")jobs.Enqueue(5);
+        if(mode=="apply"){
+            if((bool)plan["protect"])jobs.Enqueue(1);
+            bool temp=(bool)plan["system"], traces=(bool)plan["prefetch"];
+            if(temp || traces)jobs.Enqueue(temp?(traces?4:2):3);
+        }
+        return jobs;
+    }
+    static int RunPowerShell(string script,Action<string> receive,bool elevated,Queue<int> jobs=null){
         // A 32-bit host on 64-bit Windows still needs the native maintenance tools.
         string systemDir=Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"Sysnative")
             : Environment.SystemDirectory;
         string exe=Path.Combine(systemDir,@"WindowsPowerShell\v1.0\powershell.exe");
-        var psi=new ProcessStartInfo(exe,"-NoLogo -NoProfile -NonInteractive -Command \"& ([scriptblock]::Create([Console]::In.ReadToEnd()))\""){
+        var psi=new ProcessStartInfo(exe,"-NoLogo -NoProfile -NonInteractive -Command \"& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::ReadLine()))))\""){
             UseShellExecute=false,WorkingDirectory=Environment.SystemDirectory,CreateNoWindow=true,
             RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8
         };
+        if(elevated){
+            psi.EnvironmentVariables["PSModulePath"]=Path.Combine(systemDir,@"WindowsPowerShell\v1.0\Modules");
+            psi.EnvironmentVariables["PATH"]=systemDir+";"+Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        }
         using(var p=Process.Start(psi)){
             var err=p.StandardError.ReadToEndAsync();
-            string script="$request='"+Convert.ToBase64String(Encoding.UTF8.GetBytes(plan))+"'\r\n"+Resource("engine");
-            byte[] data=Encoding.ASCII.GetBytes(script);
-            p.StandardInput.BaseStream.Write(data,0,data.Length);
-            p.StandardInput.Close();
+            p.StandardInput.WriteLine(Convert.ToBase64String(Encoding.UTF8.GetBytes(script)));
+            p.StandardInput.Flush();
             string line;
-            while((line=p.StandardOutput.ReadLine())!=null) receive(line);
+            while((line=p.StandardOutput.ReadLine())!=null){
+                if(!elevated && line.Length==7 && line.StartsWith("ADMIN|",StringComparison.Ordinal)){
+                    int op=line[6]-'0';
+                    if(jobs==null || jobs.Count==0 || jobs.Dequeue()!=op){
+                        p.StandardInput.WriteLine("EXIT|1");
+                        p.StandardInput.Flush();
+                        continue;
+                    }
+                    int result=AskWorker(op,delegate(string message){
+                        p.StandardInput.WriteLine("LINE|"+Convert.ToBase64String(Encoding.UTF8.GetBytes(message)));
+                        p.StandardInput.Flush();
+                    });
+                    p.StandardInput.WriteLine("EXIT|"+result);
+                    p.StandardInput.Flush();
+                } else receive(line);
+            }
             p.WaitForExit();
             if(!String.IsNullOrWhiteSpace(err.Result)) receive("ERROR|"+err.Result.Trim());
             return p.ExitCode;
@@ -380,25 +423,10 @@ partial class RippleWindows : Window {
     }
     bool Any(){ return tune||user||system||prefetch||hide.Any(x=>x)||apps.Any(x=>x.chosen); }
     string SizeText(){ return bytes<1048576? (bytes/1024d).ToString("0.#")+" KB" : bytes<1073741824?(bytes/1048576d).ToString("0.#")+" MB":(bytes/1073741824d).ToString("0.0")+" GB"; }
-    void RestartAsAdmin() {
-        if (changing) return;
-        try {
-            if (appMutex != null) {
-                try { appMutex.ReleaseMutex(); } catch (Exception) { }
-                appMutex.Dispose();
-                appMutex = null;
-            }
-            var psi = new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName, "--elevated") {
-                UseShellExecute = true,
-                Verb = "runas"
-            };
-            Process.Start(psi);
-            Application.Current.Shutdown();
-        } catch (Exception ex) {
-            bool got;
-            if (appMutex == null) appMutex = new Mutex(true, @"Local\WisorDesktop-003", out got);
-            MessageBox.Show(this, "Could not restart as administrator: " + ex.Message, "Ripple Windows");
-        }
+    void RequestAdmin(){
+        if(busy || updating || authBusy || restartPending)return;
+        if(!OpenSession())MessageBox.Show(this,"Ripple is still running with account access only. Windows maintenance will stay off.","Ripple Windows");
+        Draw(page);
     }
     void Open(string target) {
         try { Process.Start(new ProcessStartInfo(target){UseShellExecute=true}); }

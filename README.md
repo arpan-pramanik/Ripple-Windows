@@ -31,6 +31,8 @@ Reopen Ripple after restarting to choose what to remove. Cleanup never starts on
 
 ## First run
 
+Open Ripple normally. Windows will ask for permission to handle restore points, system cleanup and repairs. If you skip the prompt, you can still review apps, adjust your settings and clear your own caches. Choose **Allow admin access** later without starting over.
+
 1. Pick **Continue offline** to get straight to the scan. You don't need a Google account.
 2. Open **Apps** and double-check the ticked boxes. Ripple can miss signs that you've used an app.
 3. Pick what to clean. I'd leave **Prefetch** alone, especially on a hard drive. Windows uses it to open apps faster.
@@ -66,7 +68,7 @@ I've tested 32-bit and 64-bit processes on x64 Windows. Native 32-bit Windows an
 
 Ripple checks when you open it and every six hours after that. When the banner appears, finish your current task and click **Update now**. Ripple downloads the matching package, installs it and reopens.
 
-Open Ripple without administrator privileges to update. If you're on 0.0.4 or 0.0.5, grab a newer build from [Releases](https://github.com/arpan-pramanik/Ripple-Windows/releases) first. Private releases require GitHub CLI signed in with access to this repo.
+Updates run under your regular Windows account. If you're on 0.0.4 or 0.0.5, grab a newer build from [Releases](https://github.com/arpan-pramanik/Ripple-Windows/releases) first. Private releases require GitHub CLI signed in with access to this repo.
 
 </details>
 

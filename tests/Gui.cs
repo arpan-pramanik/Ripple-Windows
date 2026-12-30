@@ -79,6 +79,31 @@ partial class RippleWindows {
         Check(NewerRelease(tag+"\nv0.0.1\nv999.0.0/evil")==null,"ignore old and malformed tags");
         TestUpdater(future);
         var w=new RippleWindows();
+        Check(AllowedJobs(w.Plan("scan")).Count==0 && AllowedJobs(w.Plan("restore")).Count==0,"account work stays local");
+        Check(AllowedJobs(w.Plan("apply")).SequenceEqual(new[]{1,2}) && AllowedJobs(w.Plan("repair")).SequenceEqual(new[]{5}),"system requests match the reviewed plan");
+        bool rejected=false;
+        try { FixedJob(6); } catch(InvalidDataException){rejected=true;}
+        Check(rejected,"unknown system request rejected");
+        foreach(int op in new[]{1,2,3,4,5}){
+            string command=FixedJob(op);
+            Check(op==1 ? command=="New-VerifiedPoint" : op==5 ? command=="Invoke-RepairOnly" :
+                command.Contains("$SkipRepair=$true") && command.EndsWith("Invoke-SystemStageDirect"),
+                "fixed maintenance action "+op);
+        }
+        Check(OpenSession(),"separate worker connection");
+        try {
+            var messages=new List<string>();
+            Check(AskWorker(3,messages.Add)==0 && messages.Single()=="LOG|Simulated task 3","verified worker returns simulated output");
+            messages.Clear();
+            string client=Resource("engine").Split(new[]{"$script:outcome = 'Incomplete'"},StringSplitOptions.None)[0]+"\r\nInvoke-RippleMaintenance 1\r\nexit 0";
+            Check(RunPowerShell(client,messages.Add,false,AllowedJobs(w.Plan("checkpoint")))==0 && messages.Contains("LOG|Simulated task 1"),"account runner forwards approved request");
+            messages.Clear();
+            Check(RunPowerShell(client,messages.Add,false,AllowedJobs(w.Plan("scan")))!=0 && !messages.Contains("LOG|Simulated task 1"),"scan cannot forward admin requests");
+        } finally { EndSession(); }
+        Check(AskWorker(1,m=>{})!=0,"missing worker fails closed");
+        string feed="<feed xmlns='http://www.w3.org/2005/Atom'><entry><link href='https://github.com/"+Repo+"/releases/tag/"+future+"'/></entry></feed>";
+        using(var data=new MemoryStream(Encoding.UTF8.GetBytes(feed)))
+            Check(NewerRelease(FeedTags(data,Repo))==future,"public release feed fallback");
         w.motion=false;
         string verifier=GoogleAuthService.CreateVerifier();
         string challenge=GoogleAuthService.CreateChallenge(verifier);
@@ -164,9 +189,9 @@ partial class RippleWindows {
         w.Click("Review changes");w.RenderPage("Review");
         Check(w.page=="Review","review screen");
         Check(w.Plan("apply").Contains("\"protect\":true"),"restore point enabled initially");
-        if (!IsAdmin) {
-            Check(Buttons((UIElement)w.Content).Any(x=>AutomationProperties.GetName(x)=="Restart as admin"),
-                  "review offers Restart as admin when not elevated");
+        if (!AdminReady) {
+            Check(Buttons((UIElement)w.Content).Any(x=>AutomationProperties.GetName(x)=="Allow admin access"),
+                  "review offers Allow admin access when not elevated");
         }
         w.Click("Create a Windows restore point on");
         Check(w.Plan("apply").Contains("\"protect\":false"),"restore point choice sent to engine");

@@ -55,31 +55,22 @@ foreach ($option in 0..7) {
 }
 'PASS Eight independent system option combinations'
 
-# Only a mock can receive the elevated request. Inspect the exact payload.
 & {
-    # CI runs elevated. Always isolate the Windows recovery commands.
     function Test-IsAdmin { return $false }
-    function Checkpoint-Computer { throw 'Unexpected real checkpoint path' }
-    $mock = [pscustomobject]@{ExitCode=0;Payload=''}
-    $mock | Add-Member ScriptMethod WaitForExit {}
-    $mock | Add-Member ScriptMethod Dispose {}
-    function Start-Process {
-        param($FilePath,$WorkingDirectory,$Verb,$WindowStyle,[switch]$PassThru,$ArgumentList)
-        if ($Verb -ne 'RunAs') { throw 'Missing elevation request' }
-        $mock.Payload=[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String(($ArgumentList -split ' ')[-1]))
-        return $mock
+    function Checkpoint-Computer { throw 'Unexpected direct checkpoint' }
+    function Invoke-RippleMaintenance($task) { $script:requested=$task }
+    if (!(Confirm-Protection) -or $script:requested -ne 1) {throw 'Wrong checkpoint request'}
+    $Preview=$false
+    foreach($test in @(@(2,$false,$true),@(3,$true,$false),@(4,$false,$false),@(5,$true,$true))){
+        $SkipSystemCache=$test[1]
+        $KeepPrefetch=$test[2]
+        $SkipRepair=$test[0] -ne 5
+        Invoke-SystemStage
+        if ($script:requested -ne $test[0]) {throw 'Wrong system request'}
     }
-    if (!(Confirm-Protection)) { throw 'Verified restore point not accepted' }
-    $null=[scriptblock]::Create($mock.Payload)
-    if (!$mock.Payload.Contains("Ripple Windows - before changes $runId") -or !$mock.Payload.Contains('Get-ComputerRestorePoint') -or
-        !$mock.Payload.Contains('Checkpoint-Computer')) { throw 'Missing checkpoint verification' }
-    $mock.ExitCode=2
-    if (Confirm-Protection) { throw 'Unverified checkpoint accepted' }
-    function Start-Process { throw 'Mock UAC cancellation' }
-    if (Confirm-Protection) { throw 'Cancelled checkpoint accepted' }
-    if (!(Confirm-Protection -AllowContinue)) { throw 'Apply mode must continue when restore point approval is cancelled' }
-    $mock.ExitCode=2
-    if (!(Confirm-Protection -AllowContinue)) { throw 'Apply mode must continue when restore point cannot be verified' }
+    function Invoke-RippleMaintenance {throw 'Mock refusal'}
+    if (Confirm-Protection) {throw 'Unverified checkpoint accepted'}
+    if (!(Confirm-Protection -AllowContinue)) {throw 'Expected continue-on-skip'}
 }
 'PASS Checkpoint success, failed verification, cancelled approval, and apply continue-on-skip'
 
@@ -100,7 +91,7 @@ foreach ($option in 0..7) {
 # Verify non-admin system stage degrades gracefully when Windows denies approval.
 & {
     function Test-IsAdmin { return $false }
-    function Start-Process { throw 'Mock elevation denied' }
+    function Invoke-RippleMaintenance { throw 'Mock elevation denied' }
     $script:issues = 0
     $Preview = $false
     $SkipSystemCache = $false

@@ -60,6 +60,7 @@ partial class RippleWindows {
     }
     void StartRepair(){
         if(page!="Repair" || busy || restartPending || updating)return;
+        if(!AdminReady){RequestAdmin();if(!AdminReady)return;}
         try { repairBoot=BootId(); }
         catch(Exception){error="Ripple couldn't check when Windows started. Check Windows Management Instrumentation and try again.";Draw("Repair");return;}
         Run("repair");
