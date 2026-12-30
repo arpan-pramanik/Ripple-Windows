@@ -285,7 +285,9 @@ partial class RippleWindows {
             bool fits=railCollapsed ? width==32 && height==32 :
                 width<row.ActualWidth && Math.Abs(width-right-16)<1;
             var center=shape.TranslatePoint(new Point(16,height/2),row);
-            Check(fits && shape.CornerRadius.Equals(new CornerRadius(height/2)) &&
+            Check(fits && shape.CornerRadius.Equals(new CornerRadius(9)) &&
+                ((Border)row.Template.FindName("hover",row)).CornerRadius.Equals(shape.CornerRadius) &&
+                ((Border)row.Template.FindName("press",row)).CornerRadius.Equals(shape.CornerRadius) &&
                 Math.Abs(center.X-16)<1 && Math.Abs(center.Y-row.ActualHeight/2)<1,
                 row.ToolTip+" highlight at "+width+" x "+height);
         }

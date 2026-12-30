@@ -69,22 +69,19 @@
    </Setter.Value>
   </Setter>
  </Style>
+ <Style x:Key="RoundedFocus">
+  <Setter Property="Control.Template">
+   <Setter.Value>
+    <ControlTemplate><Border CornerRadius="10" BorderThickness="2" BorderBrush="#88808088" Margin="-2"/></ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
  <Style x:Key="ChipButton" TargetType="Button">
   <Setter Property="Cursor" Value="Hand"/>
   <Setter Property="Background" Value="Transparent"/>
   <Setter Property="BorderThickness" Value="0"/>
   <Setter Property="Padding" Value="12,0"/>
-  <Setter Property="FocusVisualStyle">
-   <Setter.Value>
-    <Style>
-     <Setter Property="Control.Template">
-      <Setter.Value>
-       <ControlTemplate><Border CornerRadius="10" BorderThickness="2" BorderBrush="#88808088" Margin="-2"/></ControlTemplate>
-      </Setter.Value>
-     </Setter>
-    </Style>
-   </Setter.Value>
-  </Setter>
+  <Setter Property="FocusVisualStyle" Value="{StaticResource RoundedFocus}"/>
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
@@ -175,16 +172,16 @@
   <Setter Property="BorderThickness" Value="0"/>
   <Setter Property="Padding" Value="12,0"/>
   <Setter Property="HorizontalContentAlignment" Value="Left"/>
-  <Setter Property="FocusVisualStyle" Value="{StaticResource PillFocus}"/>
+  <Setter Property="FocusVisualStyle" Value="{StaticResource RoundedFocus}"/>
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
      <!-- Keep the whole row clickable while the highlight hugs the label. -->
      <Grid Background="Transparent" ClipToBounds="True">
       <Grid HorizontalAlignment="Left" MaxHeight="32" ClipToBounds="True">
-       <Border x:Name="indicator" CornerRadius="{TemplateBinding Tag}" Background="{TemplateBinding Background}"/>
-       <Border x:Name="hover" CornerRadius="{TemplateBinding Tag}" Background="{TemplateBinding Foreground}" Opacity="0"/>
-       <Border x:Name="press" CornerRadius="{TemplateBinding Tag}" Background="{TemplateBinding Foreground}" Opacity="0"/>
+       <Border x:Name="indicator" CornerRadius="9" Background="{TemplateBinding Background}"/>
+       <Border x:Name="hover" CornerRadius="9" Background="{TemplateBinding Foreground}" Opacity="0"/>
+       <Border x:Name="press" CornerRadius="9" Background="{TemplateBinding Foreground}" Opacity="0"/>
        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
       </Grid>
      </Grid>

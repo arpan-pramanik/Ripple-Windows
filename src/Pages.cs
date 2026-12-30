@@ -134,10 +134,7 @@ partial class RippleWindows {
                 HorizontalContentAlignment=HorizontalAlignment.Left,
                 Padding=new Thickness(0),Width=railCollapsed?32:192,Height=30,
                 Margin=new Thickness(16,1,0,1),
-                Tag=new CornerRadius(16),ToolTip=dest
-            };
-            b.SizeChanged+=(sender,e)=>{
-                if(e.HeightChanged)b.Tag=new CornerRadius(Math.Min(32,e.NewSize.Height)/2);
+                ToolTip=dest
             };
             AutomationProperties.SetName(b,dest);
             b.Click+=delegate{Draw(dest);};
